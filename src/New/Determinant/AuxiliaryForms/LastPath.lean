@@ -23,7 +23,7 @@ last path, which consists of the edges between the nodes `(z, j, m)`, `j ≤ m`.
 
 ## Main definitions and results
 
-* `New.Data.exists_lastPathPeriod_mem_smul_norm_le`: for a path datum, `Ξ` is a sum of a controlled
+* `New.Data.lastPathPeriod_mem_smul_norm_le`: for a path datum, `Ξ` is a sum of a controlled
   number of terms, each with the bound that holds for the pairings of the vectors reached by the
   lifts.
 * `New.Data.isProportional_lastPathPeriod`: every period on the last path is a constant times `Ξ`
@@ -759,9 +759,9 @@ fixed number `M`, for each pairing `a` of vectors with this property at correspo
 `lastPathBlockPoint g` of `Y^m_m` and `Ỹ^m_m`.
 
 Then the sum `Ξ = lastPathPeriod Ψ y` over the last path is a sum of numbers with this bound. The
-number of summands is `L` times the product of the numbers of classes (`StdClasses`) of the
-`2 * m + 1` levels that occur, for some `L ≤ N * edgeMatrixCountBound ^ (2 * m)`. -/
-theorem exists_lastPathPeriod_mem_smul_norm_le {ϑ : D.MFoldTwist} {N : ℕ} {Ψ : EdgeTuple ϑ → ℂ}
+number of summands is `N` times the number of edge tuples times the product of the class numbers
+(`StdClasses`) of the `2 * m + 1` levels that occur. -/
+theorem lastPathPeriod_mem_smul_norm_le {ϑ : D.MFoldTwist} {N : ℕ} {Ψ : EdgeTuple ϑ → ℂ}
     (hΨ : IsPathDatum N (TwoGridPath.last D.m).edges Ψ)
     {y : ∀ z : Bool, D.GridForm z 0 D.m} (hy : FixedByOuterLevels ϑ y)
     (IsReached : ∀ (z : Bool) (j : ℕ), Gf D.E (D.LastPathIndex z j) → D.LastPathVector z j → Prop)
@@ -776,19 +776,18 @@ theorem exists_lastPathPeriod_mem_smul_norm_le {ϑ : D.MFoldTwist} {N : ℕ} {Ψ
       {v : D.LastPathVector true D.m}, IsReached false D.m g v' →
       IsReached true D.m (lastPathBlockPoint ϑ g) v →
       ‖σ (M * D.lastPathPairing v' v)‖ ≤ R) :
-    ∃ L ≤ N * edgeMatrixCountBound ϑ ^ (2 * D.m), lastPathPeriod Ψ y ∈
-      (L * ∏ z : Bool, ∏ j ∈ range (D.m + (!z).toNat),
-        Nat.card (StdClasses (lastPathLevel ϑ z j))) • {a : ℂ | ‖σ (M * a)‖ ≤ R} := by
+    lastPathPeriod Ψ y ∈
+      (N * #(tuplesOn ϑ (TwoGridPath.last D.m).edges) *
+        ∏ z : Bool, ∏ j ∈ range (D.m + (!z).toNat), Nat.card (StdClasses (lastPathLevel ϑ z j))) •
+        {a : ℂ | ‖σ (M * a)‖ ≤ R} := by
   -- The sum against `Ψ` is invariant under the levels, so the last integral and both chains of
   -- lifts are plain sums over classes. Each term is a sum over the tuples `S` of pairings of
   -- reached vectors, with coefficients `Ψ S`.
-  let W : Finset (EdgeTuple ϑ) := tuplesOn ϑ (TwoGridPath.last D.m).edges
   let classes (z : Bool) : ℕ := ∏ j ∈ range D.m, Nat.card (StdClasses (lastPathLevel ϑ z j))
   have h_count : ∏ z : Bool, ∏ j ∈ range (D.m + (!z).toNat),
       Nat.card (StdClasses (lastPathLevel ϑ z j)) =
         classes true * classes false * Nat.card (StdClasses (lastPathLevel ϑ false D.m)) := by
     simp [classes, prod_range_succ, mul_assoc]
-  refine ⟨N * #W, Nat.mul_le_mul_left N (card_tuplesOn_edges_le _), ?_⟩
   rw [lastPathPeriod_eq_classIntegral, h_count, mul_nsmul, mul_nsmul, mul_nsmul, mul_nsmul]
   -- As `Ψ S` is a sum of at most `N` roots of unity, each tuple gives `N` numbers with the bound.
   refine classIntegral_mem_nsmul (classAut_lastPathLevel_eq_bot false le_rfl) ?_ fun g ↦

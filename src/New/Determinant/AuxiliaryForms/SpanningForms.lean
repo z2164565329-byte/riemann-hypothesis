@@ -12,6 +12,7 @@ public import New.UpperBound.Objects.RowChain
 public import New.UpperBound.Size.ShortColumns
 import New.Determinant.AuxiliaryForms.DiagonalTurns
 import New.Determinant.AuxiliaryForms.FirstPath
+import New.Determinant.AuxiliaryForms.LastPathCount
 import New.OneLift.ComparisonOperator.FirstFactors
 import New.UpperBound.Size.Estimates
 
@@ -72,11 +73,23 @@ open Real Matrix Fintype Submodule LevelPlaces.LevelForm Space Rows Finset Funct
 variable {P : Parameters} (D : Data P)
 
 variable {D} in
-/-- A value on the first path is a sum of at most one root of unity per coset family.
-Each of the `m` diagonal turns multiplies this bound by `vectorCountBound ϑ` for the sum
-over columns modulo `𝔪`. -/
+/-- The normalized first path starts with at most one root of unity per value. Only
+diagonal turns sum over columns. The sum of their lengths is `m * (n_m - 1)`. -/
 abbrev lastPathBound (ϑ : D.MFoldTwist) : ℕ :=
-  vectorCountBound ϑ ^ D.m * card (LevelCosets ϑ)
+  card (gridModulus ϑ).ResidueRing ^ (D.m * (D.n D.m - 1))
+
+variable {D} in
+/-- The column sums and the two rows of edge matrices together cost at most
+`5 * m * n_m ^ 2` entries. Here we round the factor `14/3` up to `5`. -/
+lemma lastPathTermCount_le (ϑ : D.MFoldTwist) :
+    lastPathBound ϑ * #(tuplesOn ϑ (TwoGridPath.last D.m).edges) ≤
+      card (gridModulus ϑ).ResidueRing ^ (5 * D.m * D.n D.m ^ 2) := by
+  rw [lastPathBound, LastPathCount.card_last, ← pow_add]
+  apply Nat.pow_le_pow_right Fintype.card_pos
+  have h := LastPathCount.combined_entries_lt D
+  rw [mul_assoc 14] at h
+  rw [mul_assoc 5]
+  omega
 
 /-! ### Denominators on the last path -/
 
@@ -294,7 +307,7 @@ lemma exists_mul_lastPathPeriod_mem_embValRing : ∃ N ≠ (0 : ℕ),
         weylGauge (D.lastPathColumns z) (D.lastPathDetExp z 0) g
           ((D.lastPathToAlgForm z (y z)).val g) ≤ 1) →
       N * lastPathPeriod Ψ y ∈ embValRing := by
-  -- By `exists_lastPathPeriod_mem_smul_norm_le` the sum `lastPathPeriod Ψ y` consists of branching
+  -- By `lastPathPeriod_mem_smul_norm_le` the sum `lastPathPeriod Ψ y` consists of branching
   -- pairings of vectors got from `y` by `m` lifts each. Here `d = liftDenominator` clears each lift
   -- and `M` clears the pairing, so `N = M * d ^ (2 * m)`.
   obtain ⟨M, hM_ne, hM_le, h_pair⟩ := D.exists_norm_mul_lastPathPairing_le_one
@@ -326,7 +339,7 @@ lemma exists_mul_lastPathPeriod_mem_embValRing : ∃ N ≠ (0 : ℕ),
       (hv : IsCleared true D.m (lastPathBlockPoint ϑ g) v) :
       ‖ιₚ ((M * (d ^ D.m * d ^ D.m) : ℕ) * D.lastPathPairing v' v)‖ ≤ 1 := by
     simpa [mul_assoc] using h_pair hp hv' hv
-  obtain ⟨L, -, h_sum⟩ := exists_lastPathPeriod_mem_smul_norm_le hΨ hy IsCleared ιₚ h_lift
+  have h_sum := lastPathPeriod_mem_smul_norm_le hΨ hy IsCleared ιₚ h_lift
     (fun z g ↦ by simpa [IsCleared] using h_int z g) h_end
   -- The numbers that `N` makes integral form an additive group, so it contains this multiple sum.
   let A : AddSubgroup ℂ := embValRing.toAddSubgroup.comap
@@ -397,29 +410,26 @@ private lemma norm_map_lastPathPairing_le (σ : ℂ ≃+* ℂ)
 section TrivialTwistCount
 
 variable {L : ℕ}
-  (hL : L ≤ lastPathBound (1 : D.MFoldTwist) * edgeMatrixCountBound (1 : D.MFoldTwist) ^ (2 * D.m))
+  (hL : L ≤ card (gridModulus (1 : D.MFoldTwist)).ResidueRing ^ (5 * D.m * D.n D.m ^ 2))
 include hL
 
 /-- For the trivial twist, a number `L` of terms at most
-`lastPathBound 1 * edgeMatrixCountBound 1 ^ (2 * D.m)` times the branching factor
+`(Nm 𝔪) ^ (5 * m * n_m ^ 2)` times the branching factor
 `((D.natB * D.r ^ 4) ^ (D.natB * D.r ^ 4)) ^ 3` is at most `exp (D.x ^ 199 * D.b ^ 2)`. -/
 private lemma natCast_mul_natB_pow_le_exp :
     (L : ℝ) * (((D.natB * D.r ^ 4) ^ (D.natB * D.r ^ 4)) ^ 3 : ℕ) ≤
       exp (D.x ^ 199 * D.b ^ 2) := by
   have h_normQ : (1 : D.MFoldTwist).normQ = 1 := by
     simp [toAutChar_one_and_toTwist_one_and_Q_one]
-  grw [hL, lastPathBound, card_levelCosets_le]
+  grw [hL]
   refine le_exp_of_log_le ?_
-  rw [log_mul (by simp [NeZero.ne]) (by simp [NeZero.ne]),
-    Nat.cast_mul, Nat.cast_mul,
-    log_mul (by simp [NeZero.ne]) (by simp [NeZero.ne]),
-    log_mul (by simp [NeZero.ne]) (by simp [NeZero.ne])]
-  simp only [vectorCountBound, edgeMatrixCountBound, card_residueRing_twistModulus,
+  rw [log_mul (by simp [NeZero.ne]) (by simp [NeZero.ne])]
+  simp only [card_residueRing_twistModulus,
     prod_q_chosenPlace, h_normQ, mul_one, Nat.cast_pow, log_pow, Nat.cast_mul,
     Nat.cast_ofNat]
   exact D.le_of_hasLogBound (by scale_grind D)
 
-/-- For the trivial twist, the number of terms in `exists_lastPathPeriod_mem_smul_norm_le` times
+/-- For the trivial twist, the number of terms in `lastPathPeriod_mem_smul_norm_le` times
 the branching and lift growth factors is at most `exp (D.x ^ 200 * D.b ^ 2)`. -/
 private lemma lastPathPeriod_const_le :
     ((L * ∏ z : Bool, ∏ j ∈ range (D.m + (!z).toNat),
@@ -470,7 +480,7 @@ lemma norm_lastPathPeriod_le {Ψ : EdgeTuple (1 : D.MFoldTwist) → ℂ}
     (hB : ∀ (z : Bool) (g : Gf D.E (D.LastPathIndex z 0)),
       weylNormSq (σ ∘ (D.lastPathToAlgForm z (y z)).val g) ≤ B z) :
     ‖σ (lastPathPeriod Ψ y)‖ ≤ exp (D.x ^ 200 * D.b ^ 2) * √(B false) * √(B true) := by
-  -- By `exists_lastPathPeriod_mem_smul_norm_le` the sum `lastPathPeriod Ψ y` consists of branching
+  -- By `lastPathPeriod_mem_smul_norm_le` the sum `lastPathPeriod Ψ y` consists of branching
   -- pairings of vectors got from `y` by `m` lifts each. Each lift costs a factor `G` in norm and
   -- each class number is at most `G`.
   let G : ℝ := exp (D.x ^ 99 * D.b ^ 2)
@@ -497,10 +507,13 @@ lemma norm_lastPathPeriod_le {Ψ : EdgeTuple (1 : D.MFoldTwist) → ℂ}
     exact (D.norm_map_lastPathPairing_le σ v' v).trans <|
       mul_le_mul (mul_le_mul_of_nonneg_left hv' (Nat.cast_nonneg _)) hv (sqrt_nonneg _)
         (mul_nonneg (Nat.cast_nonneg _) (mul_nonneg (pow_nonneg (exp_pos _).le _) (sqrt_nonneg _)))
-  obtain ⟨L, hL, h_sum⟩ := exists_lastPathPeriod_mem_smul_norm_le hΨ hy (fun z j _ ↦ IsSmall z j)
+  have h_sum := lastPathPeriod_mem_smul_norm_le hΨ hy (fun z j _ ↦ IsSmall z j)
     σ.toRingHom h_lift (fun z g ↦ by simp [IsSmall, sqrt_le_sqrt, hB]) h_end
   -- The number of terms is `L` times the `2 * m + 1` class numbers of the nodes `j < m` of the
   -- half `true` and `j ≤ m` of the half `false`; `(!z).toNat` counts the extra node.
+  let L := lastPathBound (1 : D.MFoldTwist) *
+    #(tuplesOn (1 : D.MFoldTwist) (TwoGridPath.last D.m).edges)
+  have hL := lastPathTermCount_le (1 : D.MFoldTwist)
   let n : ℕ := L * ∏ z : Bool, ∏ j ∈ range (D.m + (!z).toNat),
     Nat.card (StdClasses (lastPathLevel (1 : D.MFoldTwist) z j))
   obtain ⟨a, ha, ha_sum⟩ := Set.mem_nsmul_iff_sum.1 h_sum
@@ -542,13 +555,14 @@ lemma exists_integral_lowerChainUpTo_eq_lastPathPeriod : ∃ c : D.MFoldTwist �
   -- path.
   obtain ⟨Ψ₀, hΨ₀, g, α, r, hr_onto, h_first⟩ := D.exists_isPathDatum_first
   obtain ⟨c, hc, h_turns⟩ := D.exists_transfersPeriods_first_last
-  obtain ⟨Ψ, hΨ, h_back⟩ := h_turns _ Ψ₀ hΨ₀
+  obtain ⟨Ψ, hΨ, h_back⟩ := h_turns (fun _ ↦ 1) Ψ₀ hΨ₀
   obtain ⟨β, hβ⟩ : ∃ β : ℂ, ∀ x : D.PeriodTriple, gridPeriod (.first D.m) Ψ₀ g x =
       β * ((lastPathPeriod (Ψ x.1) fun z ↦ z.rec x.2.1 x.2.2) / triangleGLCard false x.1 D.m / c
         x.1) :=
     h_back _ (D.isProportional_lastPathPeriod Ψ) g
   rw [prod_product' (range D.m) (range D.m) D.turnRatio] at hc
-  refine ⟨c, hc, Ψ, hΨ, α * β, r, hr_onto, fun ϑ y' φ ↦ ?_⟩
+  refine ⟨c, hc, Ψ, fun ϑ ↦ ?_, α * β, r, hr_onto, fun ϑ y' φ ↦ ?_⟩
+  · simpa only [mul_one, Finset.prod_apply, prod_diagonalColumnCount, lastPathBound] using hΨ ϑ
   have h_index : triangleGLCard false ϑ D.m = stdLevelIndex (D.levelY ϑ D.m) :=
     LevelPlaces.card_GL_levelModulus (D.Y D.m) (D.levelPlaces ϑ)
   rw [h_first, hβ, ← h_index]

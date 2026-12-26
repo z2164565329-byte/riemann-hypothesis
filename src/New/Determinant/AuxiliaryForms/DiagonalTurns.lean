@@ -11,7 +11,8 @@ A turn on the diagonal replaces the node `(j, j)` of a path through the two grid
 `(j + 1, j + 1)`. A seesaw moves the period to the space `S = Ỹ^(j+1)_j = Y^(j+1)_j` common to both
 paths, where the line contributes a theta kernel. There the line is reversed and the two maps are
 exchanged, and a second seesaw moves the period on. Together with the turns off the diagonal this
-transfers the periods from the first path to the last.
+transfers the periods from the first path to the last. A Fourier sum occurs only on the
+diagonal. Its column lengths add up to `m * (n_m - 1)`.
 
 ## Main definitions and results
 
@@ -494,6 +495,36 @@ lemma char_diagonalCorner (ϑ : D.MFoldTwist) : (D.diagonalCorner j).char ϑ =
     (edgeChar ϑ (columnEdge false j j) * edgeChar ϑ (rowEdge false j j))⁻¹ := by
   simp [Corner.char, edgeChar, IsVerticalEdge]
 
+/-- Number of columns summed over in the diagonal turn at `(j, j)`. -/
+abbrev diagonalColumnCount (j : ℕ) (ϑ : D.MFoldTwist) : ℕ :=
+  card (Matrix (D.GridIndex false (j + 1) j) Unit (gridModulus ϑ).ResidueRing)
+
+/-- The column at step `j` has one entry for each coordinate at `Y^(j+1)_j`. -/
+lemma diagonalColumnCount_eq (j : ℕ) (ϑ : D.MFoldTwist) :
+    diagonalColumnCount j ϑ =
+      card (gridModulus ϑ).ResidueRing ^ (D.r + (2 * j + 1) * D.t) := by
+  refine (card_congr Matrix.of.symm).trans ?_
+  simp [card_gridIndex]
+  congr 1
+  ring
+
+/-- The odd numbers from `1` to `2l - 1` sum to `l ^ 2`. -/
+lemma sum_diagonal_ranks (D : Data P) (l : ℕ) :
+    ∑ j ∈ range l, (D.r + (2 * j + 1) * D.t) = l * (D.r + l * D.t) := by
+  induction l with
+  | zero => simp
+  | succ l ih => rw [sum_range_succ, ih]; ring
+
+/-- Across the diagonal, the average column length is one less than the final rank. -/
+lemma prod_diagonalColumnCount (ϑ : D.MFoldTwist) :
+    ∏ j ∈ range D.m, diagonalColumnCount j ϑ =
+      card (gridModulus ϑ).ResidueRing ^ (D.m * (D.n D.m - 1)) := by
+  have hn : D.r + D.m * D.t = D.n D.m - 1 := by
+    have h := D.r_add_one
+    rw [n, mul_add, mul_one]
+    omega
+  simp only [diagonalColumnCount_eq, prod_pow_eq_pow_sum, sum_diagonal_ranks, hn]
+
 /-- For `S = Y^(j+1)_j` the number of columns modulo `𝔪`, the modulus `gridModulus ϑ`, is at most
 `vectorCountBound ϑ`. -/
 lemma card_column_le_vectorCountBound (hj : j < D.m) (ϑ : D.MFoldTwist) :
@@ -601,12 +632,12 @@ lemma columnPeriod_eq_mul_rowPeriod (hj : j < D.m) (q : Bool → GridPath 0 D.m 
 `turnRatio j j ϑ` up to a constant and a power of `Nm Q`, with `Q` the modulus of the twist `ϑ`,
 such that the following holds for all pairs `q` of monotone paths from `(0, m)` to `(j, j + 1)`, one
 in each grid. Path data `Ψ'` on `downPath q` give path data `Ψ` on `rightPath q`, with the bound for
-the number of roots of unity in a value multiplied by `vectorCountBound = (Nm 𝔪) ^ (2 * n_m)`, where
-`𝔪 = gridModulus ϑ` and `n_m = D.n D.m`, and `Ψ ∝ Ξ` implies `Ψ' ∝ Ξ / c`. -/
+the number of roots of unity in a value multiplied by the actual column count at
+`(j, j)`. Proportionality Ψ ∝ Ξ on the new path gives Ψ' ∝ Ξ / c on the old one. -/
 lemma exists_transfersPeriods_diagonal (hj : j < D.m) :
     ∃ c : D.MFoldTwist → ℂˣ, D.HasAbsUpToNormPower (fun ϑ : D.MFoldTwist ↦ c ϑ) (D.turnRatio j j) ∧
       ∀ q : Bool → GridPath 0 D.m j (j + 1),
-        TransfersPeriods (downPath q) (rightPath q) vectorCountBound c := by
+        TransfersPeriods (downPath q) (rightPath q) (diagonalColumnCount j) c := by
   -- Reverse the line and exchange on the square, between two seesaws.
   obtain ⟨κ, σ, c, hc, h_law⟩ := exists_squareLaw_grid_hasAbsUpToNormPower false hj hj
   obtain ⟨τ, ψ, c_line, h_norm, h_line⟩ := D.exists_columnLineKernel_eq j
@@ -616,13 +647,12 @@ lemma exists_transfersPeriods_diagonal (hj : j < D.m) :
         (by simpa [field, eq_comm] using h_norm)
     simpa [div_eq_mul_inv, Pi.mul_def] using hc.mul h_inv
   have h_exists_matched (ϑ : D.MFoldTwist) : ∃ Ψ : EdgeTuple ϑ → ℂ,
-      IsPathDatum (vectorCountBound ϑ * N ϑ) (rightPath q).edges Ψ ∧
+      IsPathDatum (diagonalColumnCount j ϑ * N ϑ) (rightPath q).edges Ψ ∧
       ∀ S v', AreMatched ⊤ σ ((D.diagonalCorner j).char ϑ)
         (fun X ↦ Ψ ((D.diagonalCorner j).newTuple S X v'))
         ((D.diagonalCorner j).columnFourier (ψ ϑ) (Ψ' ϑ) S v') := by
     simp only [edges_downPath, edges_rightPath] at hΨ' ⊢
-    obtain ⟨Ψ, hΨ, h_match⟩ := (isTurn_diagonalCorner hj q ϑ).exists_isPathDatum (hΨ' ϑ) σ (ψ ϑ)
-    exact ⟨Ψ, hΨ.mono (Nat.mul_le_mul_right _ (card_column_le_vectorCountBound hj ϑ)), h_match⟩
+    exact (isTurn_diagonalCorner hj q ϑ).exists_isPathDatum (hΨ' ϑ) σ (ψ ϑ)
   choose Ψ hΨ h_match using h_exists_matched
   refine ⟨Ψ, hΨ, fun Ξ hΞ ↦ isProportional_of_columnPeriod hj fun z p ↦ ?_⟩
   obtain ⟨β, hβ⟩ := hΞ.exists_rowPeriod_eq_mul hj z (τ p)
@@ -636,11 +666,11 @@ lemma exists_transfersPeriods_diagonal (hj : j < D.m) :
 /-- A turn at `(i, j)` transfers periods with a factor `c ϑ` of absolute value `turnRatio i j ϑ`
 up to a constant and a power of the norm of the twist modulus. Off the diagonal the bound for
 the number of roots of unity in a value is unchanged. On the diagonal we sum over columns,
-multiplying the bound by `vectorCountBound ϑ`. -/
+multiplying the bound by the cardinality of the column space at this turn. -/
 theorem exists_transfersPeriods_of_turn {j i : ℕ} (hi : i < D.m) (hj : j < D.m) :
     ∃ c : D.MFoldTwist → ℂˣ, D.HasAbsUpToNormPower (fun ϑ : D.MFoldTwist ↦ c ϑ) (D.turnRatio i j) ∧
       ∀ Γ' Γ : TwoGridPath D.m, Γ'.Turn (i, j) Γ →
-        TransfersPeriods Γ' Γ (if i = j then vectorCountBound else 1) c := by
+        TransfersPeriods Γ' Γ (if i = j then diagonalColumnCount j else 1) c := by
   obtain hij | rfl | hij := lt_trichotomy i j
   · rw [ite_eq_right hij.ne]
     exact exists_transfersPeriods_off_diagonal false hij hj
@@ -659,8 +689,9 @@ turns contribute to the bound for the number of roots of unity in a value. -/
 theorem exists_transfersPeriods_first_last (D : Data P) : ∃ c : D.MFoldTwist → ℂˣ,
     D.HasAbsUpToNormPower (fun ϑ : D.MFoldTwist ↦ c ϑ)
       (∏ s ∈ range D.m ×ˢ range D.m, D.turnRatio s.1 s.2) ∧
-    TransfersPeriods (.first D.m) (.last D.m) (vectorCountBound ^ D.m) c := by
-  let k (s : ℕ × ℕ) : D.MFoldTwist → ℕ := if s.1 = s.2 then vectorCountBound else 1
+    TransfersPeriods (.first D.m) (.last D.m) (∏ j ∈ range D.m, diagonalColumnCount j) c := by
+  let k (s : ℕ × ℕ) : D.MFoldTwist → ℕ :=
+    if s.1 = s.2 then diagonalColumnCount s.2 else 1
   have h_turn (s : ℕ × ℕ) (hs : s ∈ range D.m ×ˢ range D.m) : ∃ c : D.MFoldTwist → ℂˣ,
       D.HasAbsUpToNormPower (fun ϑ ↦ c ϑ) (D.turnRatio s.1 s.2) ∧
       ∀ Γ' Γ : TwoGridPath D.m, Γ'.Turn s Γ → TransfersPeriods Γ' Γ (k s) c :=
@@ -669,9 +700,10 @@ theorem exists_transfersPeriods_first_last (D : Data P) : ∃ c : D.MFoldTwist �
   choose! c hc h_transfer using h_turn
   refine ⟨∏ s ∈ range D.m ×ˢ range D.m, c s, ?_, ?_⟩
   · simpa only [Finset.prod_fn, Finset.prod_apply, Units.coe_prod] using HasAbsUpToNormPower.prod hc
-  have h_count : (∏ s ∈ range D.m ×ˢ range D.m, k s) = vectorCountBound ^ D.m := by
+  have h_count : (∏ s ∈ range D.m ×ˢ range D.m, k s) =
+      ∏ j ∈ range D.m, diagonalColumnCount j := by
     unfold k
-    rw [← prod_filter, ← diag_eq_filter, prod_diag, prod_const, card_range]
+    rw [← prod_filter, ← diag_eq_filter, prod_diag]
   rw [← h_count]
   apply TwoGridPath.turn_induction
     (motive := fun Γ T ↦ TransfersPeriods Γ (.last D.m) (∏ s ∈ T, k s) (∏ s ∈ T, c s))
