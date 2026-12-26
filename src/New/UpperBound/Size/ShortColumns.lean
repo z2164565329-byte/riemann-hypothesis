@@ -834,7 +834,7 @@ lemma isShort_ramifyingOp (s : Finset D.piNPlaces) {B : ℝ} {φ : D.SourceForm}
 
 /-- For admissible data `D` (`New.Data`), let `f = D.f` be the number of infinite places of the
 field `D.E`, let `x` and `b` be the scales of `D` and `a = x b`, so that
-`D.errorUnit = f a (log b)³`. The source forms are spanned by those that are `B`-short for
+`D.errorUnit = f a (log b)²`. The source forms are spanned by those that are `B`-short for
 `B = exp D.errorUnit / 4 ^ f`: their values are `p`-adically integral for every `p`, and all
 conjugates of the values have squared norm at most `B`. -/
 lemma span_isShort_eq_top :
