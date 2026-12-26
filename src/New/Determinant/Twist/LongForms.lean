@@ -22,7 +22,8 @@ the single-lift ratios, and `New.Determinant.Chain.NormOfChain` factors the long
 The auxiliary forms pay only for the missing dimensions; the resulting completion cost is
 kept explicit in `integral_forms_long_with_completion_cost`. The sharper auxiliary forms give
 `integral_forms_long_of_completion_fraction` for families missing up to a fraction
-`log² b / (4 x^5 b)` of the target, and Theorem C follows by weakening both bounds.
+`log² b / (4 x^5 b)` of the target. At the smaller deficit used for greedy selection,
+`integral_forms_long_at_selection_scale` saves another factor of `log b` in the error.
 
 In comments, `d` is the dimension `D.targetDim` of the target `D.targetForms`, the space of good
 forms on `Y₀ = D.spaceY 0`. The letters `x, x₁, b, a, m, k, t, f` are the numbers `D.x`, `D.x₁`, …
@@ -186,39 +187,37 @@ lemma completionFraction_cost_le (D : Data P) :
     _ ≤ D.f * D.a * D.logB ^ 4 / 4 + 3 / 4 * D.f * D.a * D.logB ^ 4 := by gcongr
     _ = _ := by ring
 
-/-- For a family missing at most the indicated fraction of its dimensions, the
-completion cost and the scalar height together fit into one error term. -/
-lemma mul_completion_cost_le {n : ℝ} (hn : (1 - D.completionFraction) * D.targetDim ≤ n) :
-    D.targetDim * D.b + (D.targetDim - n) * (D.auxiliaryNormExponent + D.b) ≤
-      D.targetDim * (D.f * D.a * D.logB ^ 4) := by
-  have h_few : D.targetDim - n ≤ D.completionFraction * D.targetDim := by linarith only [hn]
+/-- Absorb the scalar height and a completion of at most a fraction `p` of
+the dimensions using a single per-dimension estimate. -/
+lemma mul_completion_cost_le {n p E : ℝ} (hn : (1 - p) * D.targetDim ≤ n)
+    (h : D.b + p * (D.auxiliaryNormExponent + D.b) ≤ E) :
+    D.targetDim * D.b + (D.targetDim - n) * (D.auxiliaryNormExponent + D.b) ≤ D.targetDim * E := by
+  have h_few : D.targetDim - n ≤ p * D.targetDim := by linarith only [hn]
   have h_nonneg : 0 ≤ D.auxiliaryNormExponent + D.b := by unfold auxiliaryNormExponent; positivity
   calc
-    _ ≤ D.targetDim * D.b +
-        D.completionFraction * D.targetDim * (D.auxiliaryNormExponent + D.b) := by gcongr
-    _ = D.targetDim * (D.b + D.completionFraction * (D.auxiliaryNormExponent + D.b)) := by ring
-    _ ≤ _ := mul_le_mul_of_nonneg_left (completionFraction_cost_le D) D.targetDim.cast_nonneg
-
+    _ ≤ D.targetDim * D.b + p * D.targetDim * (D.auxiliaryNormExponent + D.b) := by gcongr
+    _ = D.targetDim * (D.b + p * (D.auxiliaryNormExponent + D.b)) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left h D.targetDim.cast_nonneg
 
 /-! ### The inverse ratio -/
 
 variable (D) in
 /-- **Single lifts at good twists.** There is a family of `m`-fold twists `ξ_ι = θ ι`, one for each
 prime `l` and `ι : ℂ ≃ ℚ̄_l`, with small ratios such that for `1 ≤ j ≤ m` the family
-`Z_j(1) / Z_j(ξ_ι ^ j)` has height at most `d (f a log⁴ b / m - k D.directionAmount)`. -/
+`Z_j(1) / Z_j(ξ_ι ^ j)` has height at most `d (10 f a log³ b / m - k D.directionAmount)`. -/
 theorem exists_hasSmallRatios_heightLe_liftDeterminant_div :
     ∃ θ : PrimePadicIso → D.MFoldTwist, D.HasSmallRatios θ ∧ ∀ j ∈ Icc 1 D.m,
       HeightLe (fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
-        (D.targetDim * (D.f * D.a * D.logB ^ 4 / D.m - D.k * D.directionAmount)) := by
+        (D.targetDim * (10 * D.errorUnit / D.m - D.k * D.directionAmount)) := by
   -- Every regular family serves.
   obtain ⟨θ, hθ⟩ := exists_isRegularFamily D
   refine ⟨θ, hθ.toHasSmallRatios, fun j hj ↦ ?_⟩
   have hk : (D.k : ℝ) ≠ 0 := (HasLogBound.pos D).ne'
-  have h_budget : D.k * (D.logB * D.denominatorBudget) = D.f * D.a * D.logB ^ 4 / D.m := by
+  have h_budget : D.k * (10 * D.denominatorBudget) = 10 * D.errorUnit / D.m := by
     rw [denominatorBudget, errorUnit]
     field_simp
   rw [← h_budget, ← mul_sub]
-  exact heightLe_liftDeterminant_ratio hθ ⟨j, mem_Icc.1 hj⟩
+  exact heightLe_liftDeterminant_ratio_ten hθ ⟨j, mem_Icc.1 hj⟩
 
 variable (D) in
 /-- The inverted factorisation of the Gram determinant `D.chainDeterminant ϑ` of the lift `D.Θ ϑ`:
@@ -243,15 +242,15 @@ lemma exists_chainDeterminant_one_div_eq :
 
 /-- Multiplying the `m` single-lift Gram determinant ratios
 `D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j` over `1 ≤ j ≤ m` adds their height bounds,
-giving height at most `D.targetDim * (D.f * D.a * D.logB ^ 4 - D.mainAmount)` since
+giving height at most `D.targetDim * (10 * D.errorUnit - D.mainAmount)` since
 `m k D.directionAmount = D.mainAmount`. -/
 private lemma heightLe_prod_liftDeterminant_one_div {θ : PrimePadicIso → D.MFoldTwist}
     (h_single : ∀ j ∈ Icc 1 D.m,
       HeightLe (fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
-        (D.targetDim * (D.f * D.a * D.logB ^ 4 / D.m - D.k * D.directionAmount))) :
+        (D.targetDim * (10 * D.errorUnit / D.m - D.k * D.directionAmount))) :
     HeightLe
       (∏ j ∈ Icc 1 D.m, fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
-      (D.targetDim * (D.f * D.a * D.logB ^ 4 - D.mainAmount)) := by
+      (D.targetDim * (10 * D.errorUnit - D.mainAmount)) := by
   have hm : (D.m : ℝ) ≠ 0 := (HasLogBound.pos D).ne'
   refine (TauCeti.PrimePadicIso.HeightLe.prod h_single).mono (le_of_eq ?_) fun _ ↦ le_rfl
   rw [sum_const, Nat.card_Icc, add_tsub_cancel_right, nsmul_eq_mul, mainAmount]
@@ -260,16 +259,16 @@ private lemma heightLe_prod_liftDeterminant_one_div {θ : PrimePadicIso → D.MF
 /-- **The inverse ratio.** Let the family of `m`-fold twists `ξ_ι = θ ι`, one for each
 `ι : ℂ ≃ ℚ̄_l`, have small ratios, and suppose that for `1 ≤ j ≤ m` the family
 `D.liftDeterminant 1 j / D.liftDeterminant ξ_ι j` of quotients of Gram determinants of the `j`-th
-single lift has height at most `d (f a log⁴ b / m - k D.directionAmount)`. Then the family
-`Z(1) / Z(ξ_ι)` has height at most `d (b + f a log⁴ b - D.mainAmount)`, where
+single lift has height at most `d (10 f a log³ b / m - k D.directionAmount)`. Then the family
+`Z(1) / Z(ξ_ι)` has height at most `d (b + 10 f a log³ b - D.mainAmount)`, where
 `D.mainAmount = m k D.directionAmount`. -/
 lemma heightLe_chainDeterminant_one_div {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.HasSmallRatios θ)
     (h_single : ∀ j ∈ Icc 1 D.m,
       HeightLe (fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
-        (D.targetDim * (D.f * D.a * D.logB ^ 4 / D.m - D.k * D.directionAmount))) :
+        (D.targetDim * (10 * D.errorUnit / D.m - D.k * D.directionAmount))) :
     HeightLe
       (fun ι : PrimePadicIso ↦ D.chainDeterminant (1 : D.MFoldTwist) / D.chainDeterminant (θ ι))
-      (D.targetDim * (D.b + D.f * D.a * D.logB ^ 4 - D.mainAmount)) := by
+      (D.targetDim * (D.b + 10 * D.errorUnit - D.mainAmount)) := by
   -- Add the heights of the factors of `Z(1) / Z(ξ_ι)`.
   obtain ⟨e, h_factor⟩ := D.exists_chainDeterminant_one_div_eq
   let scalar (ϑ : D.MFoldTwist) : ℝ := (ϑ.normQ : ℝ) ^ (e / 2 : ℝ) *
@@ -345,7 +344,7 @@ Here `d = D.targetDim`, and every independent family with index at most `δ` and
 `c` can be completed using forms of cost at most `2 x^17 log²(b) b² + b` each. -/
 theorem integral_forms_long_with_completion_cost
     (hδ : D.targetLattice.IndexLe y δ) (hc : D.targetLattice.CovolumeLe y c) :
-    D.targetDim * (D.mainAmount - D.f * D.a * D.logB ^ 4 - D.b) ≤
+    D.targetDim * (D.mainAmount - 10 * D.errorUnit - D.b) ≤
       c + 2 * δ + ((D.targetDim : ℝ) - n) * (D.auxiliaryNormExponent + D.b) := by
   -- Choose local twists and complete `y` to a basis with auxiliary forms `z`. The number of
   -- added vectors is the codimension, which is the multiplier of the completion cost.
@@ -360,7 +359,7 @@ theorem integral_forms_long_with_completion_cost
     heightLe_inv_norm_sq_of_hasSmallRatios h_small_ratios hγ_norm
   have h_chain_ratio_height : HeightLe
       (fun ι : PrimePadicIso ↦ D.targetLattice.volume 1 / D.targetLattice.volume (θ ι))
-      (D.targetDim * (D.b + D.f * D.a * D.logB ^ 4 - D.mainAmount)) :=
+      (D.targetDim * (D.b + 10 * D.errorUnit - D.mainAmount)) :=
     heightLe_chainDeterminant_one_div h_small_ratios h_single_lift_heights
   have h_product_formula := covolume_add_index_nonneg_of_auxiliary_extension hδ hc h_small_ratios
     hγ_ne h_auxiliary_scalar_height h_chain_ratio_height hz h_completed_indep h_completed_card
@@ -369,17 +368,32 @@ theorem integral_forms_long_with_completion_cost
   rw [h_missing_dimension] at h_product_formula
   linarith
 
+/-- **Theorem C at the greedy selection scale.** Stopping with at most
+`2 d / (x^6 b)` dimensions to fill costs one error unit per dimension.
+The single lifts contribute at most ten more. -/
+theorem integral_forms_long_at_selection_scale
+    (hn : (1 - 2 / (D.x ^ 6 * D.b)) * D.targetDim ≤ n)
+    (hδ : D.targetLattice.IndexLe y δ) (hc : D.targetLattice.CovolumeLe y c) :
+    D.targetDim * (D.mainAmount - 11 * D.errorUnit) ≤ c + 2 * δ := by
+  have h_long := integral_forms_long_with_completion_cost hy hδ hc
+  have h_bound : D.b + 2 / (D.x ^ 6 * D.b) * (D.auxiliaryNormExponent + D.b) ≤ D.errorUnit := by
+    unfold auxiliaryNormExponent errorUnit
+    exact D.le_of_hasLogBound
+  have h_completion := mul_completion_cost_le hn h_bound
+  linarith only [h_long, h_completion]
+
 /-- **Theorem C with a larger rank deficit.** The smaller norm bound allows
 `d log² b / (4 x^5 b)` missing vectors. Completing them and bounding the remaining
 scalar height together use at most one copy of `f a log⁴ b` per dimension.
-The other copy comes from the single lifts. -/
+The single lifts use at most one more copy. -/
 theorem integral_forms_long_of_completion_fraction
     (hn : (1 - D.completionFraction) * D.targetDim ≤ n)
     (hδ : D.targetLattice.IndexLe y δ) (hc : D.targetLattice.CovolumeLe y c) :
     D.targetDim * (D.mainAmount - 2 * (D.f * D.a * D.logB ^ 4)) ≤ c + 2 * δ := by
   have h_long := integral_forms_long_with_completion_cost hy hδ hc
-  have h_completion := mul_completion_cost_le hn
-  linarith only [h_long, h_completion]
+  have h_completion := mul_completion_cost_le hn (completionFraction_cost_le D)
+  have h_single : 10 * D.errorUnit ≤ D.f * D.a * D.logB ^ 4 := D.le_of_hasLogBound
+  linarith only [h_long, h_completion, mul_le_mul_of_nonneg_left h_single D.targetDim.cast_nonneg]
 
 /-- **Theorem C: integral forms are long.** Let `y_1, …, y_n` be independent target forms with
 `n ≥ (1 - 4 / b²) d`. Suppose that `y` has index at most `δ`: there are `δ_l ≥ 0` with
