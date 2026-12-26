@@ -157,7 +157,8 @@ structure IsBranchingPairing [DecidableEq n'] [DecidableEq n]
     (e e' : InfinitePlace E → ℤ) (l : InfinitePlace E → n → ℤ) (l' : InfinitePlace E → n' → ℤ)
     (B : Matrix (WeylIndex n κ') (WeylIndex n' κ) ℤ) : Prop where
   /-- The pairing is invariant under a unitary matrix `g` acting on the left and `diag (g, u)` on
-  the right, up to `∏ τ, det (f τ u) ^ N τ`, where the exponents `N τ` are bounded. -/
+  the right, up to `∏ τ, det (f τ u) ^ N τ`. The exponent at each place lies between the
+  smallest and largest entries of the highest weight at that place. -/
   exists_equivariant : ∃ N : InfinitePlace E → ℤ,
     (∀ (S R : Type) [CommRing S] [StarRing S] [Field R] [CharZero R]
         (f : InfinitePlace E → S →+* R) (g : U (1 : Matrix n n S)) (u : U (1 : Matrix Unit Unit S))
@@ -166,7 +167,8 @@ structure IsBranchingPairing [DecidableEq n'] [DecidableEq n]
           B.map (↑) *ᵥ
             weylRep κ e (fun τ : InfinitePlace E ↦ (U.block σ (g, u)).val.map (f τ)) *ᵥ v =
         (∏ τ : InfinitePlace E, (u.val.map (f τ)).det ^ N τ : Rˣ) * v' ⬝ᵥ B.map (↑) *ᵥ v) ∧
-    ∀ τ : InfinitePlace E, (N τ).natAbs ≤ boxes κ (Fintype.card n') + (e τ).natAbs
+    ∀ τ : InfinitePlace E, e τ ≤ N τ ∧
+      N τ ≤ e τ + diagramWeight (rankAt fun _ ↦ n') κ (τ, 0)
   /-- If `M` bounds the number of boxes of `κ`, the pairing is at most `(M ^ M) ^ 3` times the
   product of the Gram norms. -/
   norm_le : ∀ M : ℕ, boxes κ (Fintype.card n') ≤ M →
@@ -200,7 +202,7 @@ private lemma isBranchingPairing_mul [DecidableEq n'] [DecidableEq n]
     {σ : n ⊕ Unit ≃ n'} (hσ : ((1 : n → ℤˣ) ⊕ᵥ (1 : Unit → ℤˣ)) ∘ σ.symm = 1)
     {A : Matrix (WeylIndex n κ') (WeylIndex n κ₀) ℤ}
     {b : Matrix (WeylIndex n κ₀) (WeylIndex n' κ) ℤ}
-    (hn : card n' = card n + 1) (h_split : γ + κ₁ = κ)
+    (h_split : γ + κ₁ = κ)
     (h_boxes : boxes κ₀ (card n) ≤ boxes κ (card n'))
     (hA : IsDualPairing κ₀ κ' e₀ e' l A)
     (hb_inv : ∀ (R : Type) [Field R] [CharZero R]
@@ -226,14 +228,12 @@ private lemma isBranchingPairing_mul [DecidableEq n'] [DecidableEq n]
         (by simp [← ext_iff, GL.blockScalar, reindex_equiv σ]), smul_mulVec, ← mulVec_mulVec]
     rw [map_intCast_mul_mulVec, map_intCast_mul_mulVec, h_block, mulVec_smul, dotProduct_smul,
       hA.invariant, Units.smul_def, smul_eq_mul]
-  · -- The first row of `γ` is at most the first row of `κ`, which is one term of `boxes`.
+  · -- The exponent adds the first row of `γ` to the determinant power at this place.
     have h_row : diagramWeight (rankAt fun _ ↦ n') γ (τ, 0) ≤
         diagramWeight (rankAt fun _ ↦ n') κ (τ, 0) := by
       simp [← h_split, diagramWeight_add]
-    have h_term : diagramWeight (rankAt fun _ ↦ n') κ (τ, 0) ≤ boxes κ (card n') := by
-      grw [← FitsRanks.refl.sum_diagramWeight_eq_boxes,
-        ← single_le_sum (by simp) (mem_univ (τ, ⟨0, by omega⟩))]
-    grw [Int.natAbs_add_le, Int.natAbs_natCast, h_row, h_term]
+    unfold N
+    omega
   · calc ‖v' ⬝ᵥ (A * b).map (↑) *ᵥ v‖
         ≤ √(weylNormSq v' * weylNormSq (b.map (↑) *ᵥ v)) := by
           simpa only [map_intCast_mul_mulVec] using
@@ -282,7 +282,7 @@ lemma exists_isBranchingPairing [DecidableEq n'] [DecidableEq n] [Nonempty n]
   -- (`hb_norm`) and satisfies multiplicity one (`hb_uniq`).
   obtain ⟨b, hb_inv, hb_norm, hb_uniq⟩ :=
     exists_branching_matrix (fun _ ↦ σ) κ₀ 0 e e₀ h_split h_strip nofun h_last
-  exact ⟨A * b, isBranchingPairing_mul hσ hn h_split h_boxes hA hb_inv hb_norm hb_uniq⟩
+  exact ⟨A * b, isBranchingPairing_mul hσ h_split h_boxes hA hb_inv hb_norm hb_uniq⟩
 
 end
 

@@ -51,6 +51,22 @@ lemma boxes_le_card_mul_of_isHCParam {κ : Φ → ℕ → ℕ} {e : Φ → ℤ}
   simpa only [TauCeti.boxesBelow_def] using
     TauCeti.sum_boxesBelow_le (isHCParam_iff.mp hl) hβ
 
+/-- The first and last entries of the doubled parameter bound both ends of the
+interval of possible exponents. The rank contributes with the same sign at both ends. -/
+lemma natAbs_le_of_weight_interval [Nonempty n] {κ : Φ → ℕ → ℕ} {e : Φ → ℤ}
+    (hl : IsHCParam κ e l) {β : ℕ} {w : Φ} (hβ : ∀ i : n, |l w i| ≤ β)
+    {N : ℤ} (hlo : e w ≤ N)
+    (hhi : N ≤ e w + diagramWeight (fun _ ↦ Fintype.card n) κ (w, 0)) :
+    2 * N.natAbs + Fintype.card n ≤ β + 1 := by
+  have h := isHCParam_iff.mp hl w
+  have hn : 0 < Fintype.card n := Fintype.card_pos
+  have upper := (abs_le.mp (h.abs_doubledHCParameter_le hβ hn)).2
+  have lower := (abs_le.mp (h.abs_doubledHCParameter_le hβ (Nat.sub_one_lt_of_lt hn))).1
+  rw [TauCeti.doubledHCParameter_sub_one hn] at lower
+  rw [TauCeti.doubledHCParameter_eq] at upper
+  rw [diagramWeight_apply, Nat.cast_sum] at hhi
+  omega
+
 /-- Let `n` be nonempty. If `l` is twice the Harish-Chandra parameter of the weight `(κ, e)` and
 `|l w i| ≤ β` for all `i`, then the power of the determinant at `w` satisfies `|e w| ≤ β`. -/
 lemma natAbs_le_of_isHCParam [Nonempty n] {κ : Φ → ℕ → ℕ} {e : Φ → ℤ}

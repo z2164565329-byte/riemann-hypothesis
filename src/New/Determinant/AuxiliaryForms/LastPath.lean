@@ -215,9 +215,8 @@ the determinant `lastPathDetExp`; the integer matrix `B = lastPathBranching` pai
 modules by `v' ⬝ᵥ B *ᵥ v`. There are integers `N τ` with two properties. Let `f τ : S →+* R` be
 homomorphisms, one for each place `τ`, from a commutative star ring to a field of characteristic
 zero, and let unitary matrices over `S` act through them (`weylRep`). Moving `v'` by `g` and `v` by
-`diag (g, u)` multiplies the pairing by `∏ τ, det (f τ u) ^ N τ`. Also `|N τ|` is at most the number
-of boxes of the weight on `Ỹ^m_m` plus the absolute value of its exponent of the determinant at
-`τ`. -/
+`diag (g, u)` multiplies the pairing by `∏ τ, det (f τ u) ^ N τ`. The two extreme entries of the
+doubled parameter bound the exponent at each place, giving `2 |N τ| + rank ≤ ⌈20 b⌉ + 1`. -/
 lemma exists_lastPathBranching_equivariant :
     ∃ N : D.Φ → ℤ,
       (∀ (S R : Type) [CommRing S] [StarRing S] [Field R] [CharZero R] (f : D.Φ → S →+* R)
@@ -232,9 +231,11 @@ lemma exists_lastPathBranching_equivariant :
               (D.lastPathDetExp true D.m)
               (fun τ : D.Φ ↦ (U.block (D.gridDiagEquiv D.m) (g, u)).val.map (f τ)) *ᵥ v =
           (∏ τ : D.Φ, (u.val.map (f τ)).det ^ N τ : Rˣ) * v' ⬝ᵥ D.lastPathBranching.map (↑) *ᵥ v) ∧
-      ∀ τ : D.Φ, (N τ).natAbs ≤ boxes (D.lastPathColumns true) (card (D.LastPathIndex true D.m)) +
-        (D.lastPathDetExp true D.m τ).natAbs :=
-  D.isBranchingPairing_lastPathBranching.exists_equivariant
+      ∀ τ : D.Φ, 2 * (N τ).natAbs + card (D.LastPathIndex true D.m) ≤ ⌈20 * D.b⌉₊ + 1 := by
+  obtain ⟨N, heq, hN⟩ := D.isBranchingPairing_lastPathBranching.exists_equivariant
+  refine ⟨N, heq, fun τ ↦ ?_⟩
+  exact natAbs_le_of_weight_interval (D.isHCParam_lastPathColumns true le_rfl)
+    (w := τ) (by simpa using D.abs_gridParam_le τ (le_refl D.m) le_rfl) (hN τ).1 (hN τ).2
 
 /-- If `M` bounds the number of boxes of the weight at `(true, m, m)`, then
 `‖v' ⬝ᵥ lastPathBranching *ᵥ v‖` is at most `(M ^ M) ^ 3 * √(weylNormSq v') * √(weylNormSq v)`, i.e.
@@ -299,10 +300,11 @@ lemma natAbs_lastPathDetExp_le (z : Bool) {j : ℕ} (hj : j ≤ D.m) (τ : D.Φ)
   natAbs_le_of_isHCParam (D.isHCParam_lastPathColumns z hj)
     (by simpa using D.abs_gridParam_le τ hj le_rfl)
 
-/-- At the node `(z, j, m)` with `j ≤ m`, the number of boxes of the weight `D.lastPathColumns z` is
-at most `b r ^ 4`, where `b` is `D.natB` and `r` is `D.r`. -/
-lemma boxes_lastPathColumns_le_natB_mul (z : Bool) {j : ℕ} (hj : j ≤ D.m) :
-    boxes (D.lastPathColumns z) (card (D.LastPathIndex z j)) ≤ D.natB * D.r ^ 4 := by
+/-- Multiply the number of rows per place by the number of places and the uniform row bound. -/
+def lastPathBoxBound : ℕ := card D.Φ * (2 * D.n D.m) * ⌈20 * D.b⌉₊
+
+lemma boxes_lastPathColumns_le (z : Bool) {j : ℕ} (hj : j ≤ D.m) :
+    boxes (D.lastPathColumns z) (card (D.LastPathIndex z j)) ≤ D.lastPathBoxBound := by
   have h_entry (τ : D.Φ) (i : D.LastPathIndex z j) :
       |(-D.gridParam z 0 j D.m) τ i| ≤ (⌈20 * D.b⌉₊ : ℕ) := by
     simpa using D.abs_gridParam_le τ hj le_rfl i
@@ -310,8 +312,13 @@ lemma boxes_lastPathColumns_le_natB_mul (z : Bool) {j : ℕ} (hj : j ≤ D.m) :
       ≤ card D.Φ * card (D.LastPathIndex z j) * ⌈20 * D.b⌉₊ :=
         boxes_le_card_mul_of_isHCParam (D.isHCParam_lastPathColumns z hj) h_entry
     _ ≤ card D.Φ * (2 * D.n D.m) * ⌈20 * D.b⌉₊ := by grw [card_lastPathIndex_le z hj]
-    -- This compares orders of magnitude of the constants of `D`.
-    _ ≤ D.natB * D.r ^ 4 := D.nat_le_of_hasLogBound
+
+/-- A convenient coarser bound for the archimedean estimates. -/
+lemma boxes_lastPathColumns_le_natB_mul (z : Bool) {j : ℕ} (hj : j ≤ D.m) :
+    boxes (D.lastPathColumns z) (card (D.LastPathIndex z j)) ≤ D.natB * D.r ^ 4 := by
+  refine (D.boxes_lastPathColumns_le z hj).trans ?_
+  unfold lastPathBoxBound
+  exact D.nat_le_of_hasLogBound
 
 section Twist
 
