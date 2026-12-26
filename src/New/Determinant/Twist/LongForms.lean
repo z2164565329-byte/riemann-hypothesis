@@ -20,7 +20,9 @@ lifts `Θ_ξ`, and the height of `Z(1) / Z(ξ_ι)`.
 `New.Congruences.FitTwistsExist` supplies regular twists, `New.OneLift.LiftVolumeHeight` bounds
 the single-lift ratios, and `New.Determinant.Chain.NormOfChain` factors the long-chain ratio.
 The auxiliary forms pay only for the missing dimensions; the resulting completion cost is
-kept explicit in `integral_forms_long_with_completion_cost` before being absorbed in Theorem C.
+kept explicit in `integral_forms_long_with_completion_cost`. The sharper auxiliary forms give
+`integral_forms_long_of_completion_fraction` for families missing up to a fraction
+`log² b / (4 x^5 b)` of the target, and Theorem C follows by weakening both bounds.
 
 In comments, `d` is the dimension `D.targetDim` of the target `D.targetForms`, the space of good
 forms on `Y₀ = D.spaceY 0`. The letters `x, x₁, b, a, m, k, t, f` are the numbers `D.x`, `D.x₁`, …
@@ -85,24 +87,43 @@ private lemma exists_norm_div_eq_prod_turnRatio {scalar : D.MFoldTwist → ℂˣ
   obtain ⟨e, he⟩ := h_modulus.exists_norm_div_eq hF_one hF_nonneg (scalar 1).ne_zero
   exact ⟨e, fun ϑ ↦ (he ϑ).trans (by rw [hF])⟩
 
+/-- A bound for the logarithm of the squared norm after projection to the target. -/
+noncomputable def auxiliaryNormExponent (D : Data P) : ℝ := 2 * D.x ^ 17 * D.logB ^ 2 * D.b ^ 2
+
+/-- The fraction of dimensions that can be completed at this cost while keeping
+one copy of `f a log⁴ b` for the completion and the remaining scalar height. -/
+noncomputable def completionFraction (D : Data P) : ℝ := D.logB ^ 2 / (4 * D.x ^ 5 * D.b)
+
+lemma auxiliaryNormExponent_lt (D : Data P) :
+    D.auxiliaryNormExponent < 2 * D.x₁ ^ 2 * D.b ^ 2 := by
+  unfold auxiliaryNormExponent
+  exact D.lt_of_hasLogBound
+
+lemma four_div_sq_lt_completionFraction (D : Data P) :
+    4 / D.b ^ 2 < D.completionFraction := by
+  unfold completionFraction
+  exact D.lt_of_hasLogBound
+
+
 variable (D) in
 /-- **Auxiliary forms.** There are an integer `e` and numbers `γ ϑ ≠ 0`, for the `m`-fold twists
 `ϑ`, such that `γ 1 = 1`, the absolute value of `γ ϑ` is the norm `ϑ.normQ` of the modulus of `ϑ` to
 the power `e / 2` times the numbers `D.turnRatio i j ϑ` for `0 ≤ i, j < m`, and the space
 `D.targetForms` is spanned by the forms `y` that are auxiliary for `γ`: each lift `γ ϑ • D.Θ ϑ y` is
 integral at the primes not dividing `ϑ.normQ`, and every conjugate of `D.Θ 1 y` has squared norm at
-most `exp (2 x₁² b²)`, for the scales `x₁`, `b` of `D`. -/
+most `exp (2 x^17 log²(b) b²)`. -/
 theorem exists_span_isAuxiliaryForm_eq_top :
     ∃ (e : ℤ) (γ : D.MFoldTwist → ℂ),
       (∀ ϑ : D.MFoldTwist, γ ϑ ≠ 0) ∧
       γ 1 = 1 ∧
       (∀ ϑ : D.MFoldTwist, ‖γ ϑ‖ = (ϑ.normQ : ℝ) ^ (e / 2 : ℝ) *
         ∏ i ∈ Finset.range D.m, ∏ j ∈ Finset.range D.m, D.turnRatio i j ϑ) ∧
-      span ℂ {y : D.targetForms | D.IsAuxiliaryForm γ y} = ⊤ := by
+      span ℂ {y : D.targetForms | D.IsAuxiliaryForm γ y ∧
+        ∀ σ : ℂ ≃+* ℂ, (D.Θ 1 y).normSqAt σ ≤ exp D.auxiliaryNormExponent} = ⊤ := by
   -- Apply `D.goodProjTranslate 1`, a multiple of the projection to the target, to the spanning
   -- forms on `Y₀` with short lifts. The lifts stay integral, and the logarithms of their squared
-  -- norms are at most `x ^ 99 + x ^ 202 b²`.
-  obtain ⟨scalar, h_modulus, h_span⟩ := D.exists_span_short_lifts_eq_top
+  -- norms are at most `x ^ 99 + x ^ 17 log²(b) b²`.
+  obtain ⟨scalar, h_modulus, h_span⟩ := D.exists_span_short_lifts_eq_top_log_sq
   obtain ⟨e, hγ_norm⟩ := exists_norm_div_eq_prod_turnRatio h_modulus
   refine ⟨e, fun ϑ ↦ scalar ϑ / scalar 1,
     fun ϑ ↦ div_ne_zero (scalar ϑ).ne_zero (scalar 1).ne_zero, div_self (scalar 1).ne_zero,
@@ -113,11 +134,18 @@ theorem exists_span_isAuxiliaryForm_eq_top :
   rw [← h_span, ← span_image] at h_onto
   refine eq_top_mono (span_mono ?_) h_onto
   rintro _ ⟨ψ, ⟨h_int, h_short⟩, rfl⟩
-  have h_exponent_le : D.x ^ 99 + D.x ^ 202 * D.b ^ 2 ≤ 2 * D.x₁ ^ 2 * D.b ^ 2 :=
-    D.le_of_hasLogBound
-  refine ⟨fun ι ϑ hϑ ↦ ?_, fun σ ↦ ?_⟩
+  have h_exponent_le : D.x ^ 99 + D.x ^ 17 * D.logB ^ 2 * D.b ^ 2 ≤
+      D.auxiliaryNormExponent := by
+    have h : D.x ^ 99 ≤ D.x ^ 17 * D.logB ^ 2 * D.b ^ 2 := D.le_of_hasLogBound
+    unfold auxiliaryNormExponent
+    linarith only [h]
+  have h_norm (σ : ℂ ≃+* ℂ) :
+      (D.Θ 1 (D.goodProjTranslate 1 ψ)).normSqAt σ ≤ exp D.auxiliaryNormExponent :=
+    (normSqAt_goodProjTranslate_le (h_short σ)).trans (exp_le_exp.2 h_exponent_le)
+  refine ⟨⟨fun ι ϑ hϑ ↦ ?_, fun σ ↦ (h_norm σ).trans ?_⟩, h_norm⟩
   · exact goodProjTranslate_mem_integralForms ι.place (h_int ϑ ι.prime ι.place hϑ) 1
-  · exact (normSqAt_goodProjTranslate_le (h_short σ)).trans (exp_le_exp.2 h_exponent_le)
+  · exact exp_le_exp.mpr (auxiliaryNormExponent_lt D).le
+
 
 /-- Let `ξ_ι = θ ι` be a family of `m`-fold twists, one for each `ι : ℂ ≃ ℚ̄_l`. Assume the family
 has small ratios: `Nm Q(ξ_ι) = (θ ι).normQ` is prime to `l`, and the inverse ratios of Hecke
@@ -134,19 +162,43 @@ lemma HasSmallRatios.heightLe_inv_rpow_mul_prod_turnRatio {θ : PrimePadicIso �
     (le_of_eq (by simp)) fun ι ↦ le_of_eq ?_
   rw [prod_product]
 
-/-- If a family has size `n ≥ (1 - 4 / b²) d`, where `d = D.targetDim`, the cost of completing
-it to a basis is at most `d b`: the missing dimension `d - n` is at most `4 d / b²`, and each
-additional form costs at most `2 x₁² b² + b`. -/
-lemma mul_completion_cost_le {n : ℝ} (hn : (1 - 4 / D.b ^ 2) * D.targetDim ≤ n) :
-    (D.targetDim - n) * (2 * D.x₁ ^ 2 * D.b ^ 2 + D.b) ≤ D.targetDim * D.b := by
-  -- There are at most `4 d / b²` missing forms, and the factor `b⁻²` cancels
-  -- the `b²` in their cost.
-  have h_few : D.targetDim - n ≤ 4 / D.b ^ 2 * D.targetDim := by linarith
-  have h_cost : 4 * (2 * D.x₁ ^ 2 + D.b⁻¹) ≤ D.b := D.le_of_hasLogBound
-  calc (D.targetDim - n) * (2 * D.x₁ ^ 2 * D.b ^ 2 + D.b)
-      ≤ 4 / D.b ^ 2 * D.targetDim * (2 * D.x₁ ^ 2 * D.b ^ 2 + D.b) := by gcongr
-    _ = D.targetDim * (4 * (2 * D.x₁ ^ 2 + D.b⁻¹)) := by field
-    _ ≤ D.targetDim * D.b := by gcongr
+/-- Each auxiliary form costs at most `3 x^17 log²(b) b²`. After multiplication by
+the missing fraction, three quarters of the error suffice because `x^11 ≤ f`. -/
+lemma completionFraction_cost_le (D : Data P) :
+    D.b + D.completionFraction * (D.auxiliaryNormExponent + D.b) ≤
+      D.f * D.a * D.logB ^ 4 := by
+  have hb : D.b ≤ D.f * D.a * D.logB ^ 4 / 4 := D.le_of_hasLogBound
+  have hf : D.x ^ 11 ≤ (D.f : ℝ) := by
+    have h : D.HasLogLower D.f (11 * D.logX + 0) := inferInstance
+    rw [add_zero] at h
+    exact (HasLogBound.le_exp D).trans (D.hasLogLower_iff.mp h)
+  have hcost : D.auxiliaryNormExponent + D.b ≤ 3 * D.x ^ 17 * D.logB ^ 2 * D.b ^ 2 := by
+    have h : D.b ≤ D.x ^ 17 * D.logB ^ 2 * D.b ^ 2 := D.le_of_hasLogBound
+    unfold auxiliaryNormExponent
+    linarith only [h]
+  have hfrac : 0 ≤ D.completionFraction := by unfold completionFraction; positivity
+  calc
+    _ ≤ D.f * D.a * D.logB ^ 4 / 4 +
+        D.completionFraction * (3 * D.x ^ 17 * D.logB ^ 2 * D.b ^ 2) := by gcongr
+    _ = D.f * D.a * D.logB ^ 4 / 4 + 3 / 4 * D.x ^ 11 * D.a * D.logB ^ 4 := by
+      rw [completionFraction, D.cast_a]
+      field
+    _ ≤ D.f * D.a * D.logB ^ 4 / 4 + 3 / 4 * D.f * D.a * D.logB ^ 4 := by gcongr
+    _ = _ := by ring
+
+/-- For a family missing at most the indicated fraction of its dimensions, the
+completion cost and the scalar height together fit into one error term. -/
+lemma mul_completion_cost_le {n : ℝ} (hn : (1 - D.completionFraction) * D.targetDim ≤ n) :
+    D.targetDim * D.b + (D.targetDim - n) * (D.auxiliaryNormExponent + D.b) ≤
+      D.targetDim * (D.f * D.a * D.logB ^ 4) := by
+  have h_few : D.targetDim - n ≤ D.completionFraction * D.targetDim := by linarith only [hn]
+  have h_nonneg : 0 ≤ D.auxiliaryNormExponent + D.b := by unfold auxiliaryNormExponent; positivity
+  calc
+    _ ≤ D.targetDim * D.b +
+        D.completionFraction * D.targetDim * (D.auxiliaryNormExponent + D.b) := by gcongr
+    _ = D.targetDim * (D.b + D.completionFraction * (D.auxiliaryNormExponent + D.b)) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left (completionFraction_cost_le D) D.targetDim.cast_nonneg
+
 
 /-! ### The inverse ratio -/
 
@@ -243,7 +295,7 @@ omit hy in
 auxiliary forms `z : Fin n' → D.targetForms` for `γ`: if `θ` has small ratios, the inverse
 squared norms of `γ ∘ θ` have height at most `D.b`, and the twisted volume ratio
 `volume 1 / volume (θ ι)` has height at most `H`, then
-`0 ≤ c + 2 * δ + n' * (2 * D.x₁ ^ 2 * D.b ^ 2 + D.b) + H`. -/
+`0 ≤ c + 2 * δ + n' * (D.auxiliaryNormExponent + D.b) + H`. -/
 private lemma covolume_add_index_nonneg_of_auxiliary_extension
     (hδ : D.targetLattice.IndexLe y δ) (hc : D.targetLattice.CovolumeLe y c)
     {θ : PrimePadicIso → D.MFoldTwist} (h_small_ratios : D.HasSmallRatios θ)
@@ -252,16 +304,18 @@ private lemma covolume_add_index_nonneg_of_auxiliary_extension
     {H : ℝ}
     (h_chain_ratio_height : HeightLe
       (fun ι : PrimePadicIso ↦ D.targetLattice.volume 1 / D.targetLattice.volume (θ ι)) H)
-    {n' : ℕ} {z : Fin n' → D.targetForms} (hz : ∀ i : Fin n', D.IsAuxiliaryForm γ (z i))
+    {n' : ℕ} {z : Fin n' → D.targetForms}
+    (hz : ∀ i : Fin n', D.IsAuxiliaryForm γ (z i) ∧
+      ∀ σ : ℂ ≃+* ℂ, (D.Θ 1 (z i)).normSqAt σ ≤ exp D.auxiliaryNormExponent)
     (h_completed_indep : LinearIndependent ℂ (Sum.elim y z))
     (h_completed_card : D.targetDim = n + n') :
-    0 ≤ c + 2 * δ + n' * (2 * D.x₁ ^ 2 * D.b ^ 2 + D.b) + H := by
+    0 ≤ c + 2 * δ + n' * (D.auxiliaryNormExponent + D.b) + H := by
   have hz_int (i : Fin n') (ι : PrimePadicIso) (ϑ : D.MFoldTwist)
       (hϑ : Nat.Coprime ι.prime ϑ.normQ) : γ ϑ • D.Θ ϑ (z i) ∈ integralForms ι.place :=
-    (hz i).smul_lift_mem_integralForms ι ϑ hϑ
+    (hz i).1.smul_lift_mem_integralForms ι ϑ hϑ
   have hz_short (i : Fin n') (σ : ℂ ≃+* ℂ) :
-      D.targetLattice.normSqAt (z i) σ ≤ exp (2 * D.x₁ ^ 2 * D.b ^ 2) :=
-    (normSqAt_targetLattice (z i) σ).trans_le ((hz i).normSqAt_lift_le σ)
+      D.targetLattice.normSqAt (z i) σ ≤ exp D.auxiliaryNormExponent :=
+    (normSqAt_targetLattice (z i) σ).trans_le ((hz i).2 σ)
   -- Compare the Gram determinants for the local twists with the untwisted determinant.
   -- The product formula gives one inequality, including the cost of the completion.
   exact TwistedLattice.covolume_add_index_nonneg (injective_lift_targetLattice 1) h_completed_indep
@@ -288,11 +342,11 @@ private lemma heightLe_inv_norm_sq_of_hasSmallRatios {θ : PrimePadicIso → D.M
 
 /-- The covolume bound with the cost of each of the `d - n` auxiliary forms made explicit.
 Here `d = D.targetDim`, and every independent family with index at most `δ` and covolume at most
-`c` can be completed using forms of cost at most `2 x₁² b² + b` each. -/
+`c` can be completed using forms of cost at most `2 x^17 log²(b) b² + b` each. -/
 theorem integral_forms_long_with_completion_cost
     (hδ : D.targetLattice.IndexLe y δ) (hc : D.targetLattice.CovolumeLe y c) :
     D.targetDim * (D.mainAmount - D.f * D.a * D.logB ^ 4 - D.b) ≤
-      c + 2 * δ + ((D.targetDim : ℝ) - n) * (2 * D.x₁ ^ 2 * D.b ^ 2 + D.b) := by
+      c + 2 * δ + ((D.targetDim : ℝ) - n) * (D.auxiliaryNormExponent + D.b) := by
   -- Choose local twists and complete `y` to a basis with auxiliary forms `z`. The number of
   -- added vectors is the codimension, which is the multiplier of the completion cost.
   obtain ⟨θ, h_small_ratios, h_single_lift_heights⟩ :=
@@ -315,6 +369,18 @@ theorem integral_forms_long_with_completion_cost
   rw [h_missing_dimension] at h_product_formula
   linarith
 
+/-- **Theorem C with a larger rank deficit.** The smaller norm bound allows
+`d log² b / (4 x^5 b)` missing vectors. Completing them and bounding the remaining
+scalar height together use at most one copy of `f a log⁴ b` per dimension.
+The other copy comes from the single lifts. -/
+theorem integral_forms_long_of_completion_fraction
+    (hn : (1 - D.completionFraction) * D.targetDim ≤ n)
+    (hδ : D.targetLattice.IndexLe y δ) (hc : D.targetLattice.CovolumeLe y c) :
+    D.targetDim * (D.mainAmount - 2 * (D.f * D.a * D.logB ^ 4)) ≤ c + 2 * δ := by
+  have h_long := integral_forms_long_with_completion_cost hy hδ hc
+  have h_completion := mul_completion_cost_le hn
+  linarith only [h_long, h_completion]
+
 /-- **Theorem C: integral forms are long.** Let `y_1, …, y_n` be independent target forms with
 `n ≥ (1 - 4 / b²) d`. Suppose that `y` has index at most `δ`: there are `δ_l ≥ 0` with
 `∑ δ_l log l ≤ δ` such that for each `ι` an `ι`-integral matrix, with determinant of valuation at
@@ -324,12 +390,12 @@ Then `c + 2 δ ≥ d (D.mainAmount - 3 f a log⁴ b)`. -/
 theorem integral_forms_long (hn : (1 - 4 / D.b ^ 2) * D.targetDim ≤ n)
     (hδ : D.targetLattice.IndexLe y δ) (hc : D.targetLattice.CovolumeLe y c) :
     D.targetDim * (D.mainAmount - 3 * (D.f * D.a * D.logB ^ 4)) ≤ c + 2 * δ := by
-  have h_long := integral_forms_long_with_completion_cost hy hδ hc
-  have h_completion := mul_completion_cost_le hn
-  -- The two terms `d b` are absorbed in the error.
-  have h_b_le_error : D.targetDim * D.b ≤ D.targetDim * (D.f * D.a * D.logB ^ 4) :=
-    mul_le_mul_of_nonneg_left D.le_of_hasLogBound D.targetDim.cast_nonneg
-  linarith
+  have hn' : (1 - D.completionFraction) * D.targetDim ≤ n :=
+    (mul_le_mul_of_nonneg_right
+      (sub_le_sub_left (four_div_sq_lt_completionFraction D).le _) D.targetDim.cast_nonneg).trans hn
+  have he : 0 ≤ (D.f : ℝ) * D.a * D.logB ^ 4 := by positivity
+  exact (mul_le_mul_of_nonneg_left (by linarith only [he]) D.targetDim.cast_nonneg).trans
+    (integral_forms_long_of_completion_fraction hy hn' hδ hc)
 
 end LowerBound
 
