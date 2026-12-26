@@ -804,30 +804,42 @@ private lemma heightLe_det_liftCompression_ratio {θ : PrimePadicIso → D.MFold
   · grw [← mul_sum, ← mul_sum, hβ_sum T hT]
 
 /-- The per-dimension height contributions from `liftCompression` and `heckeValueProd` add up to at
-most `D.k * (D.logB * D.denominatorBudget - D.directionAmount)`. -/
+most `D.k * (10 * D.denominatorBudget - D.directionAmount)`. -/
 private lemma liftDeterminant_height_budget_le (D : Data P) :
     3 * D.archimedeanHeightUnit + D.r * D.denominatorBudget +
       (10 * D.m * D.x₁ + D.k * D.mainPairHeightBound) ≤
-        D.k * (D.logB * D.denominatorBudget - D.directionAmount) := by
+        D.k * (10 * D.denominatorBudget - D.directionAmount) := by
   -- Comparing all the terms at once is slow, so first bound the main-pair height.
   have h_main : D.mainPairHeightBound ≤ 6 * D.denominatorBudget - D.directionAmount := by
     unfold mainPairHeightBound
     linarith only [(D.le_of_hasLogBound (by scale_split D) : D.f * D.m / D.k * D.b + 3 * D.x ^ 34 ≤
       D.denominatorBudget), (D.le_of_hasLogBound (by scale_split D) : D.x₁ ≤ D.denominatorBudget)]
-  grw [h_main]
-  simpa [archimedeanHeightUnit, mul_sub, add_sub] using D.le_of_hasLogBound (by scale_split D)
+  -- In the single-lift estimate the compression costs at most three budgets:
+  -- one at infinity, and two at finite places since the ranks satisfy `r ≤ 2 k`.
+  have hr : (D.r : ℝ) ≤ 2 * D.k := by
+    have hr := D.r_add_one
+    have hm := D.hundred_mul_m_le_k
+    exact_mod_cast (by omega : D.r ≤ 2 * D.k)
+  have h_arch : 3 * D.archimedeanHeightUnit ≤ D.k * D.denominatorBudget := by
+    unfold archimedeanHeightUnit
+    exact D.le_of_hasLogBound (by scale_split D)
+  have h_small : 10 * D.m * D.x₁ ≤ D.k * D.denominatorBudget :=
+    D.le_of_hasLogBound (by scale_split D)
+  have h_den : 0 ≤ D.denominatorBudget := (HasLogBound.pos D).le
+  linarith only [h_arch, h_small, mul_le_mul_of_nonneg_right hr h_den,
+    mul_le_mul_of_nonneg_left h_main (D.k.cast_nonneg : (0 : ℝ) ≤ D.k)]
 
 /-- The cost of one lift: for a family of twists `ξ_ι = θ ι` as in `IsRegularFamily`, the ratio
-`Z_j (1) / Z_j (ξ_ι ^ j)` has height at most `d k (log b · denominatorBudget - directionAmount)`.
+`Z_j (1) / Z_j (ξ_ι ^ j)` has height at most `d k (10 · denominatorBudget - directionAmount)`.
 Here `d = D.targetDim` is the dimension of the good forms, `k = D.k = D.r + 1 - D.m`,
-`log b = D.logB` is a parameter, `denominatorBudget = D.denominatorBudget` is the budget for
-denominators and `directionAmount = D.directionAmount` is the sum over the infinite places `σ`, of
+`denominatorBudget = D.denominatorBudget` is the denominator bound, and `D.directionAmount`
+is the sum over the infinite places `σ`, of
 weight `κ = D.weight σ`, of `D.jetSize κ = log κ! + κ log (M / Ω)`, the size of a derivative of
 order `κ`, less the prime sum `D.primeSum κ σ` that measures its divisibility. -/
-lemma heightLe_liftDeterminant_ratio {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.IsRegularFamily θ)
-    (j : D.LiftIndex) :
+lemma heightLe_liftDeterminant_ratio_ten {θ : PrimePadicIso → D.MFoldTwist}
+    (hθ : D.IsRegularFamily θ) (j : D.LiftIndex) :
     HeightLe (fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
-      (D.targetDim * (D.k * (D.logB * D.denominatorBudget - D.directionAmount))) := by
+      (D.targetDim * (D.k * (10 * D.denominatorBudget - D.directionAmount))) := by
   -- The ratio is `det (pr U_ξ) / det (pr U_1)` times the `d`-th power of the inverse ratio of
   -- Hecke values.
   obtain ⟨β, hβ⟩ : ∃ β : ℕ → ℝ, D.IsDenominatorBound θ j β := hθ.exists_denominator_bound j
@@ -851,5 +863,14 @@ lemma heightLe_liftDeterminant_ratio {θ : PrimePadicIso → D.MFoldTwist} (hθ 
   · rw [← mul_add, ← mul_add]
     exact mul_le_mul_of_nonneg_left D.liftDeterminant_height_budget_le (Nat.cast_nonneg d)
   · rw [liftDeterminant_one_div_eq hC h_cancel h_ratio hΔ_ne (θ ι), Pi.mul_apply, Pi.pow_apply]
+
+/-- Since `log b ≥ 10`, the estimate with `log b` in place of the constant also holds. -/
+lemma heightLe_liftDeterminant_ratio {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.IsRegularFamily θ)
+    (j : D.LiftIndex) :
+    HeightLe (fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
+      (D.targetDim * (D.k * (D.logB * D.denominatorBudget - D.directionAmount))) := by
+  have h_den : 0 ≤ D.denominatorBudget := (HasLogBound.pos D).le
+  have h_log : 10 ≤ D.logB := D.le_of_hasLogBound
+  exact (heightLe_liftDeterminant_ratio_ten hθ j).mono (by gcongr) fun _ ↦ le_rfl
 
 end New.Data
