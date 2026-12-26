@@ -7,7 +7,7 @@ import New.Reduction.Data.Magnitudes
 import New.Reduction.MainInequality
 import New.Reduction.Zeros.Criterion
 import New.Reduction.Zeros.PrimeNumberTheorem
-public import TauCeti.NumberTheory.DirichletCharacter.LFunction.ZeroReflection -- shake: keep (`New.Main` uses it)
+public import TauCeti.NumberTheory.DirichletCharacter.LFunction.ZeroReflection -- shake: keep
 import TauCeti.Data.Nat.ModEq
 import TauCeti.NumberTheory.LFunctions.Zeros.OneSidedBound.IntegerEstimate
 import TauCeti.NumberTheory.LFunctions.Zeros.OneSidedBound.TwoCutoffs
@@ -16,8 +16,9 @@ import TauCeti.NumberTheory.LFunctions.Zeros.OneSidedBound.TwoCutoffs
 # The one-sided bound, and the theorem in half-plane form
 
 For `0 < δ < 1/100` and all sufficiently large integers `x`, the admissible data give
-`x ^ (δ / 6) - 1 ≤ log x₁`, `log b ≤ x ^ δ + 1` and `√x ≤ m`. The term `log⁶ b / m` in the
-main inequality gives the exponent `-1/2 + 6 δ`. At the second cutoff `x₁`, the prime number
+`x ^ (δ / 6) - 1 ≤ log x₁`, `log b ≤ x ^ δ + 1` and `√x ≤ m`. The main inequality first gives a loss
+`64 φ(q₀) (log b)^(13/3) / m` in the prime remainder. For the asymptotic argument we use
+`φ(q₀) log⁶ b / m`, giving the exponent `-1/2 + 6 δ`. At the second cutoff `x₁`, the prime number
 theorem bounds both remainders by any inverse power of `log x₁`. Together these estimates give
 `R_{q₀}(x) ≤ (64 φ(q₀) + 3) x ^ (-1/2 + 6 δ)`.
 
@@ -43,6 +44,45 @@ open DirichletCharacter Filter Finset Real ZMod
 
 namespace New
 
+/-- The main inequality with exponent `10/3` gives a one-sided estimate for the
+weighted prime sum. The ratio of the two place counts costs one additional
+power of `log b`. Both large-cutoff remainders stay explicit. -/
+lemma Data.primeRemainder_le_thirteen_thirds {P : Parameters} (D : Data P) :
+    primeRemainder P.d P.q₀ D.x ≤
+      P.q₀.totient * (64 * D.logB ^ (13 / 3 : ℝ)) / D.m +
+        |primeRemainder P.d P.q₀ D.x₁| + D.logB * |primeRemainder P.d 1 D.x₁| := by
+  have h_log : 0 < D.logB := Data.HasLogBound.pos D
+  have h_share : (#D.aPlaces : ℝ) ≤ #D.bPlaces * D.logB := by
+    rw [D.card_aPlaces]
+    exact D.towerDeg_le_card_bPlaces_mul
+  have ha_pos : (0 : ℝ) < #D.aPlaces := by rw [D.card_aPlaces]; exact Data.HasLogBound.pos D
+  have hb_pos : (0 : ℝ) < #D.bPlaces :=
+    (mul_pos_iff_of_pos_right h_log).1 (ha_pos.trans_le h_share)
+  -- Tau Ceti normalizes the input with a fifth power. Put the exact loss
+  -- in its free coefficient so the normalization cancels on the output.
+  let C : ℝ := P.q₀.totient * (64 * D.logB ^ (10 / 3 : ℝ)) / D.logB ^ 5
+  have hC : 0 ≤ C := by unfold C; positivity
+  have h_main : D.m * D.totalRemainder ≤ C * (#D.aPlaces : ℝ) * D.a * D.logB ^ 5 := by
+    refine (star_inequality_ten_thirds D).trans_eq ?_
+    rw [D.f_eq_card_aPlaces_mul, Nat.cast_mul]
+    unfold C
+    field
+  have h_power : C * D.logB ^ 6 = P.q₀.totient * (64 * D.logB ^ (13 / 3 : ℝ)) := by
+    rw [show (13 / 3 : ℝ) = 10 / 3 + 1 by norm_num, Real.rpow_add h_log, Real.rpow_one]
+    unfold C
+    field
+  rw [← h_power]
+  exact TauCeti.primeRemainder_le_of_two_cutoff_identity (Data.HasLogBound.pos D)
+    (Data.HasLogBound.pos D) ha_pos.le hb_pos hC h_share D.totalRemainder_eq h_main
+
+/-- The new factor is strictly below even the fifth power at every admissible scale. -/
+lemma Data.thirteen_thirds_lt_logB_five {P : Parameters} (D : Data P) :
+    64 * D.logB ^ (13 / 3 : ℝ) < D.logB ^ 5 := by
+  have h_log : 0 < D.logB := Data.HasLogBound.pos D
+  rw [show (13 / 3 : ℝ) = 10 / 3 + 1 by norm_num, Real.rpow_add h_log, Real.rpow_one,
+    ← mul_assoc, pow_succ]
+  exact mul_lt_mul_of_pos_right D.ten_thirds_lt_logB_four h_log
+
 /-- Let `q₀ = P.q₀` and `d = P.d` be the modulus and the prime of the parameters `P`. Let
 `R_q(y) = primeRemainder d q y = ∑_{n ≤ y} λ(n) (1/n - 1/y) - log y / φ(q) - c_q`. Admissible data
 `D` for `P` include scales `x = D.x`, `x₁ = D.x₁` and `b` (`D.logB = log b`) with
@@ -52,22 +92,10 @@ b · |R₁(x₁)|`. -/
 lemma Data.primeRemainder_le {P : Parameters} (D : Data P) :
     primeRemainder P.d P.q₀ D.x ≤ P.q₀.totient * D.logB ^ 6 / D.m +
       |primeRemainder P.d P.q₀ D.x₁| + D.logB * |primeRemainder P.d 1 D.x₁| := by
-  -- Write `R_{q₀}(x)` through the total remainder, divide the main inequality by `m a #Φ_b`, and
-  -- use `f = φ(q₀) #Φ_a` and `#Φ_a ≤ #Φ_b log b`, where `Φ_a = D.aPlaces` and `Φ_b = D.bPlaces`.
-  have h_log : 0 < D.logB := Data.HasLogBound.pos D
-  have h_share : (#D.aPlaces : ℝ) ≤ #D.bPlaces * D.logB := by
-    rw [D.card_aPlaces]
-    exact D.towerDeg_le_card_bPlaces_mul
-  have ha_pos : (0 : ℝ) < #D.aPlaces := by rw [D.card_aPlaces]; exact Data.HasLogBound.pos D
-  have hb_pos : (0 : ℝ) < #D.bPlaces :=
-    (mul_pos_iff_of_pos_right h_log).1 (ha_pos.trans_le h_share)
-  have h_main : D.m * D.totalRemainder ≤ P.q₀.totient * (#D.aPlaces : ℝ) * D.a * D.logB ^ 5 := by
-    refine (star_inequality D).trans_eq ?_
-    rw [D.f_eq_card_aPlaces_mul, Nat.cast_mul]
-    ring
-  exact TauCeti.primeRemainder_le_of_two_cutoff_identity (Data.HasLogBound.pos D)
-    (Data.HasLogBound.pos D) ha_pos.le hb_pos (Nat.cast_nonneg P.q₀.totient)
-    h_share D.totalRemainder_eq h_main
+  have h : 64 * D.logB ^ (13 / 3 : ℝ) ≤ D.logB ^ 6 :=
+    D.thirteen_thirds_lt_logB_five.le.trans D.le_of_hasLogBound
+  refine D.primeRemainder_le_thirteen_thirds.trans ?_
+  gcongr
 
 /-- The one-sided bound at integers. Let `q₀ = P.q₀` and `d = P.d` be the modulus and the prime of
 the parameters `P`, and let `0 < ε < 1/100`. Let
