@@ -1,10 +1,12 @@
 module
 
 import Mathlib.Algebra.Ring.IsFormallyReal
+import Mathlib.NumberTheory.Harmonic.Bounds
 public import New.UpperBound.Objects.Columns
 public import New.UpperBound.Size.PrimeMeasures
 import New.UpperBound.Size.ClassCount
-import TauCeti.NumberTheory.LFunctions.Zeros.OneSidedBound.AllowedLoss
+import TauCeti.NumberTheory.Harmonic.Progressions
+import TauCeti.NumberTheory.Harmonic.Basic
 
 /-!
 # Numerical inequalities between the parameters of the data
@@ -24,6 +26,8 @@ of an infinite place `τ` (not the column count `D.columnCount τ h`).
   level.
 * `New.Data.card_stdClasses_chosenLevel_le_exp`: the resulting bound for the number of classes of
   `U(1)` at the level `D.chosenLevel`.
+* `New.Data.sum_allowedLoss_mul_log_le_cutoffLoss` keeps the factor `(log x₁)²` when summing
+  the local losses. The two sign classes are bounded together before the factor `m` cancels.
 * `New.Data.sum_allowedLoss_mul_log_le`: the losses `New.Data.allowedLoss p`, weighted by `log p`,
   add up to at most `New.Data.errorUnit`.
 
@@ -270,51 +274,139 @@ lemma allowedLoss_nonneg (p : ℕ) : 0 ≤ D.allowedLoss p := by
   unfold allowedLoss loss
   positivity
 
-/-- The loss on the admissible data agrees with Tau Ceti's three-case formula. -/
-private lemma allowedLoss_eq_tauceti (p : ℕ) :
-    D.allowedLoss p = TauCeti.OneSidedBound.allowedLoss P.d D.natX₁ D.m D.N D.f D.a D.natB p := by
-  have h_small : p ∈ D.smallNonsplitPrimes ↔
-      p.Prime ∧ p < D.natX₁ ∧ legendreSym P.d p ≠ 1 := by
-    simp [smallNonsplitPrimes, x₁, D.exp_logX₁, chiK_eq_legendreSym, and_left_comm]
-  have h_level : (p = D.N ∧ p.Prime) ↔ p = D.N :=
-    and_iff_left_of_imp fun h ↦ h.symm ▸ D.N_prime
-  have h_loss : D.loss p = TauCeti.OneSidedBound.primeLoss D.m D.f D.a D.natB p := by
-    rw [loss, TauCeti.OneSidedBound.primeLoss_def, ← D.exp_logB, log_exp,
-      apply_ite (Nat.cast : ℕ → ℝ), Nat.cast_one, IsPlusMinusOneModLifts]
-    simp only [div_eq_mul_inv]
-    ac_rfl
-  simp only [allowedLoss, TauCeti.OneSidedBound.allowedLoss_def, h_small, h_level, h_loss,
-    D.cast_natB]
+open scoped Classical
+
+/-- The two exceptional residue classes have a combined logarithmic weight
+at most `4 log x₁ (1 + log x₁)` after multiplication by the chain length.
+This uses Tau Ceti's bound for both signs together. -/
+private lemma signed_weight_le {s : Finset ℕ} (hs : ∀ p ∈ s, (p : ℝ) ≤ D.x₁) :
+    D.m * (∑ p ∈ s with D.IsPlusMinusOneModLifts p, Real.log p / (p : ℝ)) ≤
+      4 * D.logX₁ * (1 + D.logX₁) := by
+  have hm : (D.m : ℝ) ≠ 0 := (HasLogBound.pos D).ne'
+  have hx : 1 ≤ D.x₁ := D.le_of_hasLogBound
+  have h := TauCeti.sum_log_div_le_mul_harmonic_of_natCast_eq_one_or_neg_one
+      (s := s.filter D.IsPlusMinusOneModLifts) (q := D.m) (X := D.x₁) (by
+        intro p hp hp₂
+        obtain ⟨hp, hsign⟩ := mem_filter.mp hp
+        refine ⟨hs p hp, ?_⟩
+        rcases hsign with hd | hd
+        · have hzero := (ZMod.natCast_eq_zero_iff _ _).2 hd
+          rw [Nat.cast_sub (by omega), Nat.cast_one] at hzero
+          exact Or.inl (sub_eq_zero.mp hzero)
+        · have hzero := (ZMod.natCast_eq_zero_iff _ _).2 hd
+          rw [Nat.cast_add, Nat.cast_one] at hzero
+          exact Or.inr (eq_neg_of_add_eq_zero_left hzero))
+  calc
+    _ ≤ D.m * (Real.log D.x₁ * ((4 / D.m) * (1 + Real.log D.x₁))) := by
+      refine mul_le_mul_of_nonneg_left (h.trans ?_) (by positivity)
+      exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left
+        (harmonic_floor_le_one_add_log _ hx) (by positivity)) (log_nonneg hx)
+    _ = _ := by rw [x₁, log_exp]; field
+
+/-- Bounding `log p` by `log x₁` on the ordinary terms costs one harmonic sum. -/
+private lemma ordinary_weight_le {s : Finset ℕ} (hs : ∀ p ∈ s, 2 ≤ p ∧ (p : ℝ) ≤ D.x₁) :
+    ∑ p ∈ s, Real.log p / (p : ℝ) ≤ D.logX₁ * (1 + D.logX₁) := by
+  have hx : 1 ≤ D.x₁ := D.le_of_hasLogBound
+  have hsum : ∑ p ∈ s, (p : ℝ)⁻¹ ≤ (harmonic ⌊D.x₁⌋₊ : ℝ) := by
+    rw [TauCeti.cast_harmonic_eq_sum_Ioc]
+    refine sum_le_sum_of_subset_of_nonneg (fun p hp ↦ mem_Ioc.mpr ?_) (by intros; positivity)
+    exact ⟨zero_lt_two.trans_le (hs p hp).1, Nat.le_floor (hs p hp).2⟩
+  calc
+    _ ≤ Real.log D.x₁ * ∑ p ∈ s, (p : ℝ)⁻¹ := by
+      rw [mul_sum]
+      refine sum_le_sum fun p hp ↦ ?_
+      have hp₀ := zero_lt_two.trans_le (hs p hp).1
+      rw [div_eq_mul_inv]
+      exact mul_le_mul_of_nonneg_right (log_le_log (by positivity) (hs p hp).2) (by positivity)
+    _ ≤ Real.log D.x₁ * (1 + Real.log D.x₁) :=
+      mul_le_mul_of_nonneg_left (hsum.trans (harmonic_floor_le_one_add_log _ hx)) (log_nonneg hx)
+    _ = _ := by rw [x₁, log_exp]
+
+/-- Sum the ordinary weight and the extra cost on the two sign classes separately. -/
+private lemma sum_loss_mul_log_le {s : Finset ℕ} (hs : s ⊆ D.smallNonsplitPrimes) :
+    ∑ p ∈ s, D.loss p * Real.log p ≤
+      D.f * D.a * D.logB ^ 2 * (5 * D.logX₁ * (1 + D.logX₁)) := by
+  have hsmall (p : ℕ) (hp : p ∈ s) : 2 ≤ p ∧ (p : ℝ) ≤ D.x₁ := by
+    obtain ⟨hr, hprime, -⟩ := mem_filter.mp (hs hp)
+    exact ⟨hprime.two_le, (Nat.lt_ceil.mp (mem_range.mp hr)).le⟩
+  calc
+    _ ≤ D.f * D.a * D.logB ^ 2 * ((∑ p ∈ s, Real.log p / (p : ℝ)) +
+        D.m * ∑ p ∈ s with D.IsPlusMinusOneModLifts p, Real.log p / (p : ℝ)) := by
+      rw [sum_filter, mul_sum, ← sum_add_distrib, mul_sum]
+      refine sum_le_sum fun p _ ↦ ?_
+      have hlog := Real.log_natCast_nonneg p
+      unfold loss
+      by_cases h : D.IsPlusMinusOneModLifts p
+      · simp only [h, ↓reduceIte, mul_add]
+        refine le_trans ?_ (le_add_of_nonneg_left (by positivity))
+        exact le_of_eq (by ring)
+      · simp only [h, ↓reduceIte, Nat.cast_one, mul_zero, add_zero]
+        exact le_of_eq (by ring)
+    _ ≤ _ := by
+      refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+      linarith only [D.ordinary_weight_le hsmall, D.signed_weight_le fun p hp ↦ (hsmall p hp).2]
+
+/-- Keep both logarithmic scales in the finite-place loss. In the index bound
+this quantity is paid once for each selected translate. -/
+def cutoffLoss : ℝ := 12 * D.f * D.a * D.logB ^ 2 * D.logX₁ ^ 2
+
+/-- Small nonsplit primes cost two harmonic estimates. At the level prime
+`log N ≤ 30 m log b` is enough to absorb the entire contribution. -/
+lemma sum_allowedLoss_mul_log_le_cutoffLoss (U : Finset ℕ) :
+    ∑ p ∈ U, D.allowedLoss p * Real.log p ≤ D.cutoffLoss := by
+  let s := U.filter fun p ↦ p ∈ D.smallNonsplitPrimes
+  have hs : s ⊆ D.smallNonsplitPrimes := fun _ hp ↦ (mem_filter.mp hp).2
+  have hlevel : 2 * D.m * D.f * D.b * Real.log D.N ≤
+      D.f * D.a * D.logB ^ 2 * D.logX₁ ^ 2 := by
+    have hx : 1 ≤ D.logX₁ := by scale_arith D
+    grw [D.log_N_mem_Icc.2]
+    refine le_trans ?_ (le_mul_of_one_le_right (by positivity) (one_le_pow₀ hx))
+    exact D.le_of_hasLogBound
+  have hsmall : 2 * (∑ p ∈ s, D.loss p * Real.log p) ≤
+      11 * D.f * D.a * D.logB ^ 2 * D.logX₁ ^ 2 := by
+    have hx : 10 * D.logX₁ ≤ D.logX₁ ^ 2 := by
+      have h : 10 ≤ D.logX₁ := by scale_arith D
+      rw [sq]
+      exact mul_le_mul_of_nonneg_right h (by linarith)
+    have h := mul_le_mul_of_nonneg_left hx (by positivity : 0 ≤ (D.f : ℝ) * D.a * D.logB ^ 2)
+    linarith only [D.sum_loss_mul_log_le hs, h]
+  have hsingle : ∑ p ∈ U, (if p = D.N then 2 * D.m * D.f * D.b * Real.log D.N else 0) ≤
+      2 * D.m * D.f * D.b * Real.log D.N := by
+    have hN := Real.log_natCast_nonneg D.N
+    rw [sum_ite_eq']
+    split
+    · exact le_rfl
+    · positivity
+  calc
+    _ ≤ 2 * (∑ p ∈ s, D.loss p * Real.log p) +
+        ∑ p ∈ U, (if p = D.N then 2 * D.m * D.f * D.b * Real.log D.N else 0) := by
+      dsimp only [s]
+      rw [sum_filter, mul_sum, ← sum_add_distrib]
+      refine sum_le_sum fun p _ ↦ ?_
+      have hN := Real.log_natCast_nonneg D.N
+      unfold allowedLoss
+      split_ifs with hsmall hN'
+      · rw [mul_assoc]
+        exact le_add_of_nonneg_right (by positivity)
+      · exact le_of_eq (by ring)
+      · subst p
+        exact le_of_eq (by ring)
+      · simp
+    _ ≤ _ := by
+      unfold cutoffLoss
+      linarith only [hsmall, hsingle, hlevel]
+
+lemma cutoffLoss_le_errorUnit : D.cutoffLoss ≤ D.errorUnit := by
+  unfold cutoffLoss errorUnit
+  exact D.le_of_hasLogBound
 
 /-- The admissible data `D` give a real number `x₁`, integers `x`, `b`, `a = x b`, `m`, a prime `N`
 and a field `D.E` with `f` infinite places that contains `K = ℚ(√-d)`, for the prime `d = P.d`. For
 every finite set `U` of natural numbers, the sum over `p ∈ U` of the allowed loss at `p` times
 `log p` is at most `D.errorUnit = f a (log b)³`. -/
 lemma sum_allowedLoss_mul_log_le (U : Finset ℕ) :
-    ∑ p ∈ U, D.allowedLoss p * Real.log p ≤ D.errorUnit := by
-  have h_logB : Real.log D.natB = D.logB := by rw [← D.exp_logB, log_exp]
-  have h_logX₁ : Real.log D.natX₁ = D.logX₁ := by rw [← D.exp_logX₁, log_exp]
-  have h_logB_pos : 0 < D.logB := by scale_arith D
-  have h_logX₁_pos : 0 < D.logX₁ := by scale_arith D
-  have h_large : 64 ≤ Real.log D.natB := by
-    rw [h_logB]
-    have h_log := Real.log_le_sub_one_of_pos h_logB_pos
-    scale_arith D
-  have h_scale : Real.log D.natX₁ ^ 6 ≤ Real.log D.natB := by
-    rw [h_logX₁, h_logB, ← Real.exp_log h_logX₁_pos, ← Real.exp_natCast_mul, Nat.cast_ofNat]
-    exact (Real.exp_le_exp.mpr D.log_logX₁_le_log_logB).trans_eq (Real.exp_log h_logB_pos)
-  have h_m : D.m ^ 2 ≤ 4 * D.natX := by
-    have h_square := pow_le_pow_left₀ (show 0 ≤ (D.m : ℝ) by positivity) D.m_mem.2 2
-    rw [mul_pow, ← Real.exp_natCast_mul, Nat.cast_ofNat,
-      show (2 : ℝ) * (D.logX / 2) = D.logX by ring, D.exp_logX] at h_square
-    exact_mod_cast (show (D.m : ℝ) ^ 2 ≤ 4 * (D.natX : ℝ) by linarith)
-  have h_level : Real.log D.N ≤ 30 * D.m * Real.log D.natB := by
-    rw [h_logB]
-    exact D.log_N_mem_Icc.2
-  -- The harmonic estimates for the two residue classes and the level-prime term
-  -- are combined in Tau Ceti's bound.
-  simpa only [D.allowedLoss_eq_tauceti, h_logB, errorUnit, a] using
-    TauCeti.OneSidedBound.sum_allowedLoss_mul_log_le P.d U h_large h_scale h_m h_level
+    ∑ p ∈ U, D.allowedLoss p * Real.log p ≤ D.errorUnit :=
+  (D.sum_allowedLoss_mul_log_le_cutoffLoss U).trans D.cutoffLoss_le_errorUnit
 
 end New.Data
 
