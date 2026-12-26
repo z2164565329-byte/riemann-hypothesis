@@ -804,27 +804,41 @@ private lemma heightLe_det_liftCompression_ratio {θ : PrimePadicIso → D.MFold
   · grw [← mul_sum, ← mul_sum, hβ_sum T hT]
 
 /-- The per-dimension height contributions from `liftCompression` and `heckeValueProd` add up to at
-most `D.k * (4 * D.denominatorBudget - D.directionAmount)`. -/
+most `D.k * (16 * D.denominatorBudget - D.directionAmount)`. -/
 private lemma liftDeterminant_height_budget_le (D : Data P) :
     3 * D.archimedeanHeightUnit + D.r * D.denominatorBudget +
       (10 * D.m * D.x₁ + D.k * D.mainPairHeightBound) ≤
-        D.k * (4 * D.denominatorBudget - D.directionAmount) := by
+        D.k * (16 * D.denominatorBudget - D.directionAmount) := by
   -- Write B for the denominator budget. The compression costs r B at finite places,
   -- and the main pair contributes 2 k B. Since r ≤ k + m, it remains to fit m B
   -- and all lower-order terms into one further k B.
   have hr : (D.r : ℝ) ≤ D.k + D.m := by
     exact_mod_cast (D.r_add_one ▸ Nat.le_succ D.r : D.r ≤ D.k + D.m)
-  have h_extra : 3 * D.archimedeanHeightUnit + D.m * D.denominatorBudget +
+  -- Across all lifts, three archimedean height charges cost at most twelve units.
+  have h_arch : D.archimedeanHeightUnit ≤ 4 * (D.k * D.denominatorBudget) := by
+    have hm : (D.m : ℝ) ^ 2 ≤ 4 * D.x := by
+      refine (pow_le_pow_left₀ (by positivity) D.m_mem.2 2).trans_eq ?_
+      rw [mul_pow, ← Real.exp_natCast_mul, Nat.cast_ofNat,
+        show (2 : ℝ) * (D.logX / 2) = D.logX by ring]
+      norm_num [x]
+    have hm_pos : (0 : ℝ) < D.m := HasLogBound.pos D
+    have hk_pos : (0 : ℝ) < D.k := HasLogBound.pos D
+    calc
+      _ = D.f * D.b * D.logB ^ 2 * (D.m : ℝ) ^ 2 / D.m := by
+        unfold archimedeanHeightUnit
+        field
+      _ ≤ D.f * D.b * D.logB ^ 2 * (4 * D.x) / D.m := by gcongr
+      _ = _ := by rw [denominatorBudget, errorUnit, D.cast_a]; field
+  have h_extra : D.m * D.denominatorBudget +
       (10 * D.m * D.x₁ + D.k * (2 * (D.f * D.m / D.k * D.b + 3 * D.x ^ 34) + 2 * D.x₁)) ≤
         D.k * D.denominatorBudget := by
-    unfold archimedeanHeightUnit
     exact D.le_of_hasLogBound (by scale_split D)
   have h_den : 0 ≤ D.denominatorBudget := (HasLogBound.pos D).le
   unfold mainPairHeightBound
-  linarith only [h_extra, mul_le_mul_of_nonneg_right hr h_den]
+  linarith only [h_arch, h_extra, mul_le_mul_of_nonneg_right hr h_den]
 
 /-- The cost of one lift: for a family of twists `ξ_ι = θ ι` as in `IsRegularFamily`, the ratio
-`Z_j (1) / Z_j (ξ_ι ^ j)` has height at most `d k (4 · denominatorBudget - directionAmount)`.
+`Z_j (1) / Z_j (ξ_ι ^ j)` has height at most `d k (16 · denominatorBudget - directionAmount)`.
 Here `d = D.targetDim` is the dimension of the good forms, `k = D.k = D.r + 1 - D.m`,
 `denominatorBudget = D.denominatorBudget` is the denominator bound, and `D.directionAmount`
 is the sum over the infinite places `σ`, of
@@ -833,7 +847,7 @@ order `κ`, less the prime sum `D.primeSum κ σ` that measures its divisibility
 lemma heightLe_liftDeterminant_ratio {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.IsRegularFamily θ)
     (j : D.LiftIndex) :
     HeightLe (fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
-      (D.targetDim * (D.k * (4 * D.denominatorBudget - D.directionAmount))) := by
+      (D.targetDim * (D.k * (16 * D.denominatorBudget - D.directionAmount))) := by
   -- The ratio is `det (pr U_ξ) / det (pr U_1)` times the `d`-th power of the inverse ratio of
   -- Hecke values.
   obtain ⟨β, hβ⟩ : ∃ β : ℕ → ℝ, D.IsDenominatorBound θ j β := hθ.exists_denominator_bound j
