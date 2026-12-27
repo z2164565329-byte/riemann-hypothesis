@@ -29,7 +29,7 @@ Notions from other files:
 * `D.normalizedPoincare g`: the translate `g 𝔭` by `g : D.chosenGL` of a fixed linear map `𝔭` from
   the source `D.ramifiedSourceForms` to the target `D.targetForms`.
 * `D.integralRamified`: the source forms that are integral at every `ι : PrimePadicIso`.
-* `D.errorUnit`: the unit of loss `f a log³ b`.
+* `D.errorUnit`: the unit of loss `f a log² b`.
 
 ## The inputs
 
@@ -61,10 +61,11 @@ Notions from other files:
 
 ## The errors per dimension
 
-Put `u = f a log³ b`. We keep both covolume estimates in units of `u`. Theorem B costs
+Put `u = f a log² b`. We keep both covolume estimates in units of `u`. Theorem B costs
 at most `5 log (1 + 2 b²)` source dimensions per target dimension and Theorem A (b) costs
 `512 f a log b` per source dimension for each translate. The two index charges together
-therefore cost less than one more unit, even allowing for the missing dimensions.
+cost at most `10240 (1 + 1 / log b) u`. We keep the dimension deficit below a hundred-
+thousandth of the target dimension.
 
 | source   | where             | amount                              |
 |----------|-------------------|-------------------------------------|
@@ -72,7 +73,7 @@ therefore cost less than one more unit, even allowing for the missing dimensions
 | index    | Theorems A (b), B | `5120 log (1 + 2 b²) · f a log b`    |
 | covolume | Theorem C         | `5 u`                               |
 
-We obtain `m rem ≤ 9 u` in `star_inequality_cubic`. The original fifth-power estimate
+We obtain `m rem ≤ 10249 u` in `star_inequality_quadratic`. The original fifth-power estimate
 follows by weakening the conclusion alone.
 
 ## Relation to the literature
@@ -132,10 +133,10 @@ private lemma exists_independent_targetForms_bounds {P : Parameters} (D : Data P
     exact (D.indexLe_normalizedPoincare t hy_int).mono h_translate_budget
   exact ⟨n, y, h_indep, h_near_full_rank, h_covolume_upper, h_index_upper⟩
 
-/-- **Main inequality at cubic scale.** Compare the short integral forms with the
+/-- **Main inequality at quadratic scale.** Compare the short integral forms with the
 lower bound for the same family, retaining the logarithmic index cost. -/
-theorem star_inequality_cubic {P : Parameters} (D : Data P) :
-    D.m * D.totalRemainder ≤ 9 * D.errorUnit := by
+theorem star_inequality_quadratic {P : Parameters} (D : Data P) :
+    D.m * D.totalRemainder ≤ 10249 * D.errorUnit := by
   obtain ⟨h_dim_pos, t, h_translate_budget, h_span_dimension⟩ :
       0 < D.targetDim ∧ ∃ t : Finset D.chosenGL,
       #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2) ∧
@@ -166,7 +167,7 @@ theorem star_inequality_cubic {P : Parameters} (D : Data P) :
     rw [show (16384 : ℝ) = 2 ^ 14 by norm_num]
     exact D.le_of_hasLogBound
   have h_error : 0 ≤ D.errorUnit := (HasLogBound.pos D).le
-  simpa only [h_log] using CovolumeComparison.weightedRemainder_le_log_cube
+  simpa only [h_log] using CovolumeComparison.weightedRemainder_le_log_square
     (n := n) (d := D.targetDim) (b := D.b) (A := (D.f : ℝ) * D.a)
     (H := D.mainAmount) (r := D.m * D.totalRemainder)
     (c := n * logNormBound) (i := D.targetDim * indexBudgetPerDim)
@@ -183,6 +184,10 @@ integers with `(log b) ^ 100 ≤ x`, `x ^ 1000 ≤ x₁`, `x₁ ^ 100 ≤ b` and
 `log log b ≥ 100 P.constantBound`. -/
 theorem star_inequality {P : Parameters} (D : Data P) :
     D.m * D.totalRemainder ≤ D.f * D.a * D.logB ^ 5 := by
-  exact (star_inequality_cubic D).trans D.le_of_hasLogBound
+  refine (star_inequality_quadratic D).trans ?_
+  calc
+    _ ≤ 2 ^ 14 * D.errorUnit :=
+      mul_le_mul_of_nonneg_right (by norm_num) (HasLogBound.pos D).le
+    _ ≤ _ := D.le_of_hasLogBound
 
 end New

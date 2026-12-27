@@ -3,7 +3,7 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-# Covolume comparison at cubic scale
+# Covolume comparison at quadratic scale
 
 These are the parts of the one-sided bound comparison used with the sharper size,
 index and covolume estimates. The Tau Ceti release pinned here predates the new bounds.
@@ -38,17 +38,17 @@ theorem weightedRemainder_le_of_covolume_comparison {n d τ H r U L I c i R : �
   linear_combination weightedRemainder_add_defect_le hc hlower + hdef + 2 * hi + htotal + hrank
 
 private theorem covolume_scale_bounds {n d : ℕ} {b : ℝ}
-    (hb : 64 ≤ log b) (hd : 0 < d) (hspan : (1 - 4 / b ^ 2) * (d : ℝ) ≤ n) :
-    0 < (n : ℝ) ∧ (999 / 1000 : ℝ) * d ≤ n ∧ log (1 + 2 * b ^ 2) ≤ 2 + 2 * log b := by
+    (hb : 16384 ≤ log b) (hd : 0 < d) (hspan : (1 - 4 / b ^ 2) * (d : ℝ) ≤ n) :
+    0 < (n : ℝ) ∧ (99999 / 100000 : ℝ) * d ≤ n ∧ log (1 + 2 * b ^ 2) ≤ 2 + 2 * log b := by
   have hb₀ : b ≠ 0 := by rintro rfl; norm_num at hb
-  have hb₂ : 65 ^ 2 ≤ b ^ 2 := by
+  have hb₂ : 16385 ^ 2 ≤ b ^ 2 := by
     rw [← sq_abs b]
     have h := log_le_sub_one_of_pos (abs_pos.mpr hb₀)
     rw [log_abs] at h
     gcongr
     linarith
-  have hfrac : (999 / 1000 : ℝ) ≤ 1 - 4 / b ^ 2 := by
-    have h : 4 / b ^ 2 ≤ (1 / 1000 : ℝ) :=
+  have hfrac : (99999 / 100000 : ℝ) ≤ 1 - 4 / b ^ 2 := by
+    have h : 4 / b ^ 2 ≤ (1 / 100000 : ℝ) :=
       (div_le_iff₀ (sq_pos_of_ne_zero hb₀)).mpr (by linarith)
     linarith
   have hdim := (mul_le_mul_of_nonneg_right hfrac (Nat.cast_nonneg d)).trans hspan
@@ -60,22 +60,22 @@ private theorem covolume_scale_bounds {n d : ℕ} {b : ℝ}
       norm_num
     _ ≤ _ := by linarith [log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 3)]
 
-/-- A cubic remainder estimate for a size cost of three units, a lower covolume
+/-- A quadratic remainder estimate for a size cost of three units, a lower covolume
 cost of five units and an index cost of `512 * A * log b` per translate and source
 dimension, with at most `5 * log (1 + 2 * b²)` source dimensions per target dimension. -/
-theorem weightedRemainder_le_log_cube {n d : ℕ} {b A H r c i : ℝ}
+theorem weightedRemainder_le_log_square {n d : ℕ} {b A H r c i : ℝ}
     (hb : 16384 ≤ log b) (hd : 0 < d) (hnd : n ≤ d)
-    (hspan : (1 - 4 / b ^ 2) * (d : ℝ) ≤ n) (hA : 0 ≤ A) (hH : 0 ≤ H + 3 * (A * log b ^ 3))
-    (hc : c ≤ (n : ℝ) * (H - r + 3 * (A * log b ^ 3)))
+    (hspan : (1 - 4 / b ^ 2) * (d : ℝ) ≤ n) (hA : 0 ≤ A) (hH : 0 ≤ H + 3 * (A * log b ^ 2))
+    (hc : c ≤ (n : ℝ) * (H - r + 3 * (A * log b ^ 2)))
     (hi : i ≤ (d : ℝ) * (2560 * log (1 + 2 * b ^ 2) * (A * log b)))
-    (hlower : (d : ℝ) * (H - 5 * (A * log b ^ 3)) ≤ c + 2 * i) :
-    r ≤ 9 * (A * log b ^ 3) := by
-  obtain ⟨hn, hdim, hlog⟩ := covolume_scale_bounds (by linarith : 64 ≤ log b) hd hspan
-  have hL : 0 ≤ log b := by linarith
+    (hlower : (d : ℝ) * (H - 5 * (A * log b ^ 2)) ≤ c + 2 * i) :
+    r ≤ 10249 * (A * log b ^ 2) := by
+  obtain ⟨hn, hdim, hlog⟩ := covolume_scale_bounds hb hd hspan
+  have : 0 ≤ log b := by linarith
   refine weightedRemainder_le_of_covolume_comparison hn (by exact_mod_cast hnd) hdim hH
     (by positivity) hc hi hlower ?_
-  have h : 8 * log b ^ 2 + 5120 * log (1 + 2 * b ^ 2) ≤ 999 / 1000 * (9 * log b ^ 2) := by
-    linarith [mul_le_mul_of_nonneg_right hb hL]
+  have h : 8 * log b + 5120 * log (1 + 2 * b ^ 2) ≤ 99999 / 100000 * (10249 * log b) := by
+    linarith
   linear_combination A * log b * h
 
 end New.CovolumeComparison
