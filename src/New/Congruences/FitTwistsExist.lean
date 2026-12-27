@@ -1,5 +1,7 @@
 module
 
+import Mathlib.Analysis.Complex.ExponentialBounds
+import Mathlib.Analysis.SpecialFunctions.Log.Sum
 import Mathlib.Data.Rat.Cast.OfScientific
 public import New.Congruences.FirstOrder.TraceRelations
 public import New.Determinant.Twist.FitTwists
@@ -146,23 +148,52 @@ lemma sum_defectBound_mul_log_le (T : Finset ℕ) (hT : ∀ l ∈ T, l.Prime) :
         gcongr
         exacts [sum_padicValNat_mul_log_le T hT le_rfl, sum_padicValNat_mul_log_le T hT hN]
 
+/-- The factorial costs at most `2 b log b - b/2`. The end interval in the crystalline
+loss has at most `10 halfGap³` factors, each with multiplicity `halfGap³`. The spare
+linear term pays for all of them. -/
+private lemma log_crystalline_product_le :
+    log ((2 * D.natB).factorial *
+      ((D.natB + 5 * D.halfGap ^ 3) ^ (10 * D.halfGap ^ 3)) ^ D.halfGap ^ 3 : ℕ) ≤
+        2 * D.b * D.logB := by
+  have hb : 0 < D.b := exp_pos _
+  have hnat : 0 < D.natB := by
+    apply (Nat.cast_pos (α := ℝ)).mp
+    rwa [D.cast_natB]
+  have h₁ : 1 ≤ ((2 * D.natB : ℕ) : ℝ) := by exact_mod_cast (show 1 ≤ 2 * D.natB by omega)
+  have hf := Real.sum_log_le h₁
+  rw [Nat.floor_natCast, Real.sum_log_eq_log_factorial] at hf
+  push_cast at hf
+  rw [D.cast_natB, Real.log_mul (by norm_num) hb.ne', show log D.b = D.logB from log_exp _] at hf
+  have htail : D.logB + 2 +
+      log (((D.natB + 5 * D.halfGap ^ 3) ^ (10 * D.halfGap ^ 3)) ^ D.halfGap ^ 3 : ℕ) ≤
+        D.b / 2 := by
+    push_cast
+    exact D.le_of_hasLogBound (by scale_grind D)
+  rw [Nat.cast_mul, log_mul (by positivity) (by positivity)]
+  have h₂ : log 2 ≤ 3 / 4 := by linarith [log_two_lt_d9]
+  linarith only [hf, htail, h₂, mul_le_mul_of_nonneg_left h₂ hb.le]
+
 /-- **Bound for the local loss.** The numbers `localDefectBound D l = 4 f · defectBound D l` have
-`∑ localDefectBound D l · log l ≤ 4 · 10⁶ e¹⁸⁰ f (m / k) b log b` over every finite set `T` of
+`∑ localDefectBound D l · log l ≤ 4 · 10⁶ · 24 f (m / k) b log b` over every finite set `T` of
 primes. Here `f` is the number of infinite places of `D.E`, `m` the number of lifts, `k = r + 1 - m`
 the rank of the source, `b = exp D.logB` the weight, and `defectBound D l` is `10⁶ (m / k)` times a
 sum of `l`-adic valuations of integers attached to `D`. -/
 lemma sum_localDefectBound_mul_log_le (T : Finset ℕ) (hT : ∀ l ∈ T, l.Prime) :
     ∑ l ∈ T, (localDefectBound D l : ℝ) * log l ≤
-      4 * 10 ^ 6 * exp 180 * (D.f * ((D.m : ℝ) / D.k) * D.b * D.logB) := by
+      4 * 10 ^ 6 * 24 * (D.f * ((D.m : ℝ) / D.k) * D.b * D.logB) := by
+  have hM : log D.M ≤ 22 * D.logB := by
+    have h := log_le_log (HasLogBound.pos D) D.M_mem_Icc.2
+    rwa [log_pow, show log D.b = D.logB from log_exp _, Nat.cast_ofNat] at h
   have h_bracket : D.natB * log D.M + log ((2 * D.natB).factorial *
       ((D.natB + 5 * D.halfGap ^ 3) ^ (10 * D.halfGap ^ 3)) ^ D.halfGap ^ 3 : ℕ) ≤
-        exp 180 * D.b * D.logB := by
-    push_cast
-    exact D.le_of_hasLogBound (by scale_grind D)
+        24 * D.b * D.logB := by
+    rw [D.cast_natB]
+    linarith only [log_crystalline_product_le D, mul_le_mul_of_nonneg_left hM
+      (show 0 ≤ D.b from (exp_pos _).le)]
   calc ∑ l ∈ T, (localDefectBound D l : ℝ) * log l = 4 * D.f * ∑ l ∈ T,
          (defectBound D l : ℝ) * log l := by
         simp [localDefectBound, mul_sum, mul_assoc]
-    _ ≤ 4 * D.f * (10 ^ 6 * ((D.m : ℝ) / D.k) * (exp 180 * D.b * D.logB)) := by
+    _ ≤ 4 * D.f * (10 ^ 6 * ((D.m : ℝ) / D.k) * (24 * D.b * D.logB)) := by
         grw [sum_defectBound_mul_log_le D T hT, h_bracket]
     _ = _ := by ring
 
@@ -237,6 +268,34 @@ lemma isNegligible_padicValNat_card_stdClasses :
     _ ≤ D.x ^ 30 := (log_le_iff_le_exp (Nat.cast_pos.2 Nat.card_pos)).2
       D.card_stdClasses_chosenLevel_le_exp
 
+/-- The local term costs less than four fifths of the denominator budget.
+The factor `m/k` becomes `m²` on clearing the budget's denominator, and
+`m² ≤ 4 x` cancels the factor `x` in `a = x b`. -/
+private lemma local_loss_le_four_fifths :
+    4 * 10 ^ 6 * 24 * (D.f * ((D.m : ℝ) / D.k) * D.b * D.logB) ≤
+      4 / 5 * D.denominatorBudget := by
+  have hm : (D.m : ℝ) ^ 2 ≤ 4 * D.x := by
+    calc
+      _ ≤ (2 * exp (D.logX / 2)) ^ 2 := pow_le_pow_left₀ (Nat.cast_nonneg _) D.m_mem.2 _
+      _ = 4 * D.x := by
+        rw [mul_pow, sq (exp _), ← exp_add, add_halves]
+        norm_num
+  have he : (480000000 : ℝ) ≤ exp 20 := by
+    calc
+      _ ≤ (2.718 : ℝ) ^ 20 := by norm_num
+      _ ≤ exp 1 ^ 20 := pow_le_pow_left₀ (by norm_num)
+        (le_trans (by norm_num) exp_one_gt_d9.le) _
+      _ = exp 20 := by rw [← exp_natCast_mul]; norm_num
+  have hx : 0 < D.x := HasLogBound.pos D
+  have hb : 0 < D.b := HasLogBound.pos D
+  have hL : 0 < D.logB := HasLogBound.pos D
+  have hm₀ : 0 < (D.m : ℝ) := HasLogBound.pos D
+  have hk : 0 < (D.k : ℝ) := HasLogBound.pos D
+  rw [Data.denominatorBudget, Data.errorUnit, D.cast_a]
+  field_simp
+  grw [hm, ← he]
+  exact le_of_eq (by ring)
+
 /-- The number `clearingBound D l` is the bound for the exponent of `l` in the denominator of a
 projection to lifts, per dimension and per unit of rank of the source: a sum of the local loss
 `localDefectBound D l`, multiples of the twist and error terms, and the valuation of
@@ -259,7 +318,7 @@ lemma sum_clearingBound_add_padicValNat_le (T : Finset ℕ) (hT : ∀ l ∈ T, l
         refine sum_congr rfl fun l _ ↦ ?_
         push_cast [clearingBound, ENNReal.coe_toNNReal_eq_toReal]
         ring
-    _ ≤ 4 * 10 ^ 6 * exp 180 * (D.f * ((D.m : ℝ) / D.k) * D.b * D.logB) +
+    _ ≤ 4 * 10 ^ 6 * 24 * (D.f * ((D.m : ℝ) / D.k) * D.b * D.logB) +
         (1 + 2 * D.t) * D.x ^ 999 + D.x ^ 4000 + log D.chosenGroupOrder + D.x ^ 30 := by
         grw [sum_localDefectBound_mul_log_le D T hT,
           (isNegligible_twistError D).sum_mul_log_le T hT,
@@ -268,10 +327,10 @@ lemma sum_clearingBound_add_padicValNat_le (T : Finset ℕ) (hT : ∀ l ∈ T, l
           (isNegligible_padicValNat_card_stdClasses D).sum_mul_log_le T hT]
     _ ≤ D.denominatorBudget := by
         obtain ⟨hf_upper, hf_lower⟩ := D.exact_logBounds_f
-        have hb : 0 < D.b := HasLogBound.pos D
-        have hL : 0 < D.logB := HasLogBound.pos D
-        grw [show (4 : ℝ) * 10 ^ 6 ≤ 2 ^ 22 by norm_num]
-        exact D.le_of_hasLogBound (by scale_split D)
+        have hrest : (1 + 2 * D.t) * D.x ^ 999 + D.x ^ 4000 +
+            log D.chosenGroupOrder + D.x ^ 30 ≤ D.denominatorBudget / 5 :=
+          D.le_of_hasLogBound (by scale_split D)
+        linarith only [local_loss_le_four_fifths D, hrest]
 
 end Budgets
 
