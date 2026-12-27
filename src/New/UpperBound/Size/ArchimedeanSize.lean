@@ -253,7 +253,7 @@ lemma sqrt_weylNormSq_jetMap_le (σ : ℂ ≃+* ℂ) (t : D.Translations)
 
 /-- The chain has `m = D.m` lifts, and `rowSizeSum j` adds the sizes `s_∞ = D.jetSize` of the row
 lengths of the Young diagrams of the weight of lift `j`. The sum over `j < m` is at most
-`chainSize = m (#Φ_a s_∞(a) + k ∑ τ, s_∞(κ(τ)))` plus half of `errorUnit = exp(256) f a log b`. Here
+`chainSize = m (#Φ_a s_∞(a) + k ∑ τ, s_∞(κ(τ)))` plus half of `errorUnit = exp(20) f a log b`. Here
 `Φ_a = D.aPlaces`, `k = D.k` is the rank of the source, `κ(τ) = D.weight τ` is the weight at the
 infinite place `τ`, `f` is the number of infinite places, and `a = x b` for the scales `x`, `b`. -/
 lemma sum_rowSizeSum_le :
@@ -366,7 +366,7 @@ function whose sum is invariant, with `∑ t, |σ (Ψ t)| ≤ exp (D.x ^ 60)` am
 `restrictedChain TameChar.one Ψ φ` lifts the form `φ` from `X_0` to `X_m` with these translates,
 combines the results by `Ψ` and restricts to `Y_m`. If the values of `σ φ` have squared norm at most
 `exp B`, then those of the `σ`-conjugate of the lift have squared norm at most `exp (B + β)`, where
-`β = h_main - m rem + 2 ∑ gain_p log p + exp(256) f a log b`. Here `h_main = D.mainAmount`
+`β = h_main - m rem + 2 ∑ gain_p log p + exp(20) f a log b`. Here `h_main = D.mainAmount`
 compares archimedean sizes and prime sums. `rem = D.totalRemainder` compares prime sums to their
 expected mean `D.mainPrimeSum`, `gain_p` is the divisibility asked at a prime `p < D.x₁` that does
 not split in `ℚ(√-d)`, `f` is the number of infinite places of `E`, and `a = x b` for the scales
@@ -388,6 +388,12 @@ lemma weylNormSq_restrictedChain_le {Ψ : D.Translations →₀ ℂ}
       2 * (D.m * exp (30 * D.logX) + exp (60 * D.logX) + D.m * exp (50 * D.logX)) +
       32 * (D.f * D.a * D.logB) ≤ D.errorUnit / 2 := by
     obtain ⟨hf_upper, hf_lower⟩ := D.exact_logBounds_f
+    have hc : (32 : ℝ) ≤ exp 5 := by
+      rw [show (5 : ℝ) = (5 : ℕ) * (1 : ℝ) by norm_num, exp_natCast_mul]
+      exact (show (32 : ℝ) ≤ 2 ^ 5 by norm_num).trans
+        (pow_le_pow_left₀ (by norm_num) (by linarith [Real.exp_one_gt_d9]) _)
+    have hlog : 0 < D.logB := HasLogBound.pos D
+    grw [hc]
     exact D.le_of_hasLogBound (by scale_split D)
   have hx (k : ℕ) : D.x ^ k = exp (k * D.logX) := (exp_natCast_mul _ _).symm
   calc weylNormSq (σ ∘ (restrictedChain TameChar.one Ψ φ).val y)
@@ -415,7 +421,7 @@ automorphism of `ℂ`. `compositeLift TameChar.one Ψ φ` lifts the form `φ` fr
 `X_0` over `E = D.E` to `X_m` by `m = D.m` theta lifts, with the glued tensor as Schwartz data, and
 restricts to `Y_m`; `Gf` denotes finite adelic points. If the values of `σ φ` have squared norm at
 most `exp B`, then those of the `σ`-conjugate of the lift have squared norm at most `exp (B + β)`,
-where `β = h_main - m rem + 2 ∑ gain_p log p + exp(256) f a log b`. Here `h_main = D.mainAmount`
+where `β = h_main - m rem + 2 ∑ gain_p log p + exp(20) f a log b`. Here `h_main = D.mainAmount`
 compares archimedean sizes and prime sums. `rem = D.totalRemainder` compares prime sums to
 their expected mean `D.mainPrimeSum`, `gain_p` is the divisibility asked at a prime `p < D.x₁` that
 does not split in `ℚ(√-d)`, `f` is the number of infinite places of `E`, and `a = x b` for the

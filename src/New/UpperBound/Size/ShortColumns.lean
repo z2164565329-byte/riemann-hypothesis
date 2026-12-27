@@ -834,7 +834,7 @@ lemma isShort_ramifyingOp (s : Finset D.piNPlaces) {B : ℝ} {φ : D.SourceForm}
 
 /-- For admissible data `D` (`New.Data`), let `f = D.f` be the number of infinite places of the
 field `D.E`, let `x` and `b` be the scales of `D` and `a = x b`, so that
-`D.errorUnit = exp(256) f a log b`. The source forms are spanned by those that are `B`-short for
+`D.errorUnit = exp(20) f a log b`. The source forms are spanned by those that are `B`-short for
 `B = exp D.errorUnit / 4 ^ f`: their values are `p`-adically integral for every `p`, and all
 conjugates of the values have squared norm at most `B`. -/
 lemma span_isShort_eq_top :
@@ -848,14 +848,30 @@ lemma span_isShort_eq_top :
     simp [n]
   have h_bound : 4 ^ D.f * (6 * (D.q₁ * P.d) * (D.f * D.k) ^ 2 : ℝ) ^
       (6 * (D.k * D.f + D.f * D.a)) ≤ D.errorUnit.exp := by
-    have hfg : Real.log D.f ≤ D.logB := by
-      apply (Real.log_le_iff_le_exp (HasLogBound.pos D : 0 < (D.f : ℝ))).2
-      exact D.le_of_hasLogBound
-    obtain ⟨hf_upper, hf_lower⟩ := D.exact_logBounds_f
-    have hf : (1 : ℝ) ≤ D.f := by exact_mod_cast (NeZero.one_le : 1 ≤ D.f)
-    have hf₀ := Real.log_nonneg hf
-    exact Real.le_exp_of_log_le <| D.le_of_hasLogBound (h_exp := by
-      scale_grind D)
+    have h₄ : (4 : ℝ) ≤ D.b := D.le_of_hasLogBound
+    have hbase : 6 * (D.q₁ * P.d) * (D.f * D.k) ^ 2 ≤ D.b ^ 4 := D.le_of_hasLogBound
+    have hk : D.k ≤ D.a := D.nat_le_of_hasLogBound
+    have ha : 1 ≤ D.a := D.nat_le_of_hasLogBound
+    have hl : 0 ≤ D.logB := by scale_arith D
+    have he : 49 ≤ Real.exp 20 := by
+      rw [show (20 : ℝ) = 10 + 10 by norm_num, Real.exp_add]
+      nlinarith [Real.add_one_le_exp 10]
+    calc
+      _ ≤ D.b ^ D.f * (D.b ^ 4) ^ (6 * (D.k * D.f + D.f * D.a)) := by gcongr
+      _ ≤ _ := by
+        apply (Real.log_le_iff_le_exp (by positivity)).mp
+        rw [Real.log_mul (by positivity) (by positivity), Real.log_pow, Real.log_pow,
+          Real.log_pow, show Real.log D.b = D.logB from Real.log_exp _]
+        unfold errorUnit
+        push_cast
+        have hk' : (D.k : ℝ) ≤ D.a := by exact_mod_cast hk
+        have ha' : (1 : ℝ) ≤ D.a := by exact_mod_cast ha
+        calc
+          _ = (1 + 24 * ((D.k : ℝ) + D.a)) * D.f * D.logB := by ring
+          _ ≤ (Real.exp 20 * D.a) * D.f * D.logB := by
+            gcongr
+            linarith [mul_le_mul_of_nonneg_right he (Nat.cast_nonneg D.a)]
+          _ = _ := by ring
   refine New.span_isShort_eq_top D.classAut_levelX_zero_eq_bot P.conductor_mem_differentIdeal
     (Nat.add_le_add_left h_boxes _) ?_
   rw [le_div_iff₀' (by positivity), h_const, D.card_X₀]
