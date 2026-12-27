@@ -206,6 +206,20 @@ lemma IndexLe.of_comp_equiv {y : S → V} {δ : ℝ} (f : S' ≃ S) (hy : L.Inde
   refine ⟨u.submatrix f.symm f.symm, by simpa using hu.le_norm_det, fun i ↦ ?_⟩
   simpa [← f.sum_comp] using hu.sum_smul_mem (f.symm i)
 
+/-- A common determinant bound suffices, whether the local operation is
+multiplication by a scalar or passage to a submodule of controlled colength. -/
+lemma carries_of_dvd {ι : PrimePadicIso} {j : ℕ} {y : S → V} {e : ℝ}
+    {u : Matrix S S ι.valuationSubring} (hj : (j : ℝ) ≤ e)
+    (hu_dvd : u.det ∣ ((ι.prime : ℕ) : ι.valuationSubring) ^ j)
+    (hu_mem : ∀ i : S, ∑ k : S, u i k • y k ∈ L.integralVectors ι) :
+    ι.Carries u y (L.integralVectors ι) e := by
+  set l : ℕ := (ι.prime : ℕ)
+  refine ⟨?_, hu_mem⟩
+  calc (l : ℝ) ^ (-e) ≤ (l : ℝ) ^ (-(j : ℝ)) :=
+        rpow_le_rpow_of_exponent_le (mod_cast ι.fact_prime.out.one_le) (neg_le_neg hj)
+    _ = ((l : ℝ) ^ j)⁻¹ := by rw [rpow_neg l.cast_nonneg, rpow_natCast]
+    _ ≤ ‖ι.iso (u.det : ℂ)‖ := ι.inv_pow_le_norm_of_dvd hu_dvd
+
 /-- Let `L` be a twisted lattice on `V`, and let `e l ≥ 0` with `∑ e l log l ≤ δ` over every finite
 set of primes. Suppose that for every prime `l` and every `ι ∣ l` (so `l = ι.prime`) the family `y`
 lies in an `𝒪_ι`-module `M` all of whose finite families are taken into the vectors integral at `ι`
@@ -223,12 +237,7 @@ lemma indexLe_of_colengthDvd {n : ℕ} {y : Fin n → V} {δ : ℝ} {e : ℕ →
   refine ⟨e, he_nonneg, he_sum, fun ι ↦ ?_⟩
   obtain ⟨j, M, hj, hy, h_colength⟩ := h_local ι
   obtain ⟨u, hu_dvd, hu_mem⟩ := h_colength.exists_matrix y hy
-  set l : ℕ := (ι.prime : ℕ)
-  refine ⟨u, ?_, hu_mem⟩
-  calc (l : ℝ) ^ (-e l) ≤ (l : ℝ) ^ (-(j : ℝ)) :=
-        rpow_le_rpow_of_exponent_le (mod_cast ι.fact_prime.out.one_le) (neg_le_neg hj)
-    _ = ((l : ℝ) ^ j)⁻¹ := by rw [rpow_neg l.cast_nonneg, rpow_natCast]
-    _ ≤ ‖ι.iso (u.det : ℂ)‖ := ι.inv_pow_le_norm_of_dvd hu_dvd
+  exact ⟨u, carries_of_dvd hj hu_dvd hu_mem⟩
 
 /-- Let `L` be a twisted lattice on `V`. If two families have index at most `δ` and `δ'`, then their
 union `Sum.elim y y'` has index at most `δ + δ'`. -/
@@ -242,6 +251,36 @@ lemma IndexLe.sumElim {y : S → V} {y' : S' → V} {δ δ' : ℝ} (hy : L.Index
   · obtain ⟨⟨u, hu⟩, ⟨u', hu'⟩⟩ := h_carries ι, h_carries' ι
     exact ⟨fromBlocks u 0 0 u', hu.fromBlocks hu'⟩
 
+/-- Charge each translate once, and each selected vector once. In particular the
+variable part of the charge only sees the length of the family, even if it draws
+on many distinct translates. -/
+lemma indexLe_card_mul_add {y : S → V} {δ ε : ℝ} {κ : Type} {A : κ → Set V} (t : Finset κ)
+    (hA : ∀ s ∈ t, ∀ (n : ℕ) (z : Fin n → V), (∀ i : Fin n, z i ∈ A s) →
+      L.IndexLe z (δ + n * ε))
+    (hy : ∀ i : S, ∃ s ∈ t, y i ∈ A s) :
+    L.IndexLe y (#t * δ + Fintype.card S * ε) := by
+  induction t using Finset.cons_induction generalizing S with
+  | empty =>
+    have : IsEmpty S := ⟨fun i ↦ by simpa using hy i⟩
+    exact ⟨0, fun _ ↦ le_rfl, by simp, fun ι ↦ ⟨1, by simp, isEmptyElim⟩⟩
+  | cons s t hs ih =>
+    classical
+    let p (i : S) : Prop := y i ∈ A s
+    let f : Fin (Fintype.card {i : S // p i}) ≃ {i : S // p i} := (Fintype.equivFin _).symm
+    have h_mem : L.IndexLe (fun i : {i : S // p i} ↦ y i)
+        (δ + Fintype.card {i : S // p i} * ε) :=
+      .of_comp_equiv f (hA s (mem_cons_self s t) _ _ fun i ↦ (f i).prop)
+    have h_rest : L.IndexLe (fun i : {i : S // ¬p i} ↦ y i)
+        (#t * δ + Fintype.card {i : S // ¬p i} * ε) := by
+      refine ih (fun s' hs' ↦ hA s' (mem_cons_of_mem hs')) fun i ↦ ?_
+      simpa [i.prop, p] using hy i
+    refine .of_comp_equiv (Equiv.sumCompl p) ?_
+    rw [← Sum.elim_comp_inl_inr (y ∘ Equiv.sumCompl p)]
+    refine (h_mem.sumElim h_rest).mono (le_of_eq ?_)
+    rw [card_cons, ← Fintype.card_congr (Equiv.sumCompl p), Fintype.card_sum]
+    push_cast
+    ring
+
 /-- Let `t` be a finite set of indices, and suppose that for each `s ∈ t` every finite family in the
 set `A s ⊆ V` has index at most `δ`. Then a finite family `y` with all its members in the union of
 these sets has index at most `#t δ`. -/
@@ -249,24 +288,8 @@ lemma indexLe_card_mul {y : S → V} {δ : ℝ} {κ : Type} {A : κ → Set V} (
     (hA : ∀ s ∈ t, ∀ (n : ℕ) (z : Fin n → V), (∀ i : Fin n, z i ∈ A s) → L.IndexLe z δ)
     (hy : ∀ i : S, ∃ s ∈ t, y i ∈ A s) :
     L.IndexLe y (#t * δ) := by
-  induction t using Finset.cons_induction generalizing S with
-  | empty =>
-    have : IsEmpty S := ⟨fun i ↦ by simpa using hy i⟩
-    exact ⟨0, fun _ ↦ le_rfl, by simp, fun ι ↦ ⟨1, by simp, isEmptyElim⟩⟩
-  | cons s t hs ih =>
-    -- Split the family into the members of `A s` and the rest.
-    classical
-    let p (i : S) : Prop := y i ∈ A s
-    let f : Fin (Fintype.card {i : S // p i}) ≃ {i : S // p i} := (Fintype.equivFin _).symm
-    have h_mem : L.IndexLe (fun i : {i : S // p i} ↦ y i) δ :=
-      .of_comp_equiv f (hA s (mem_cons_self s t) _ _ fun i ↦ (f i).prop)
-    have h_rest : L.IndexLe (fun i : {i : S // ¬p i} ↦ y i) (#t * δ) := by
-      refine ih (fun s' hs' ↦ hA s' (mem_cons_of_mem hs')) fun i ↦ ?_
-      simpa [i.prop, p] using hy i
-    refine .of_comp_equiv (Equiv.sumCompl p) ?_
-    rw [card_cons, Nat.cast_succ, add_one_mul, add_comm,
-      ← Sum.elim_comp_inl_inr (y ∘ Equiv.sumCompl p)]
-    exact h_mem.sumElim h_rest
+  simpa using indexLe_card_mul_add (L := L) (A := A) (δ := δ) (ε := 0) t
+    (fun s hs n z hz ↦ by simpa using hA s hs n z hz) hy
 
 end Index
 
