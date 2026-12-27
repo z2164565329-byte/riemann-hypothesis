@@ -1,7 +1,7 @@
 module
 
 import Mathlib.Data.Rat.Cast.OfScientific
-import TauCeti.NumberTheory.LFunctions.Zeros.OneSidedBound.Covolume
+import New.Reduction.CovolumeComparison
 public import New.Reduction.PrimeSums
 import New.Determinant.Twist.LongForms
 import New.Reduction.ShortAndEnough
@@ -61,19 +61,19 @@ Notions from other files:
 
 ## The errors per dimension
 
-For the comparison we use the following budgets, rounding up the size and index bounds of
-Theorem A. The normalization costs at most `3 f a log³ b` in size and each translate costs
-at most `512 f a log b` in index per source dimension.
+Put `u = f a log³ b`. We keep both covolume estimates in units of `u`. Theorem B costs
+at most `5 log (1 + 2 b²)` source dimensions per target dimension and Theorem A (b) costs
+`512 f a log b` per source dimension for each translate. The two index charges together
+therefore cost less than one more unit, even allowing for the missing dimensions.
 
 | source   | where             | amount                              |
 |----------|-------------------|-------------------------------------|
-| size     | Theorem A (a)     | `f a log⁴ b`                        |
-| index    | Theorems A (b), B | `20 log (1 + 2 b²) · f a log³ b`    |
-| covolume | Theorem C         | `3 f a log⁴ b`                      |
+| size     | Theorem A (a)     | `3 u`                               |
+| index    | Theorems A (b), B | `5120 log (1 + 2 b²) · f a log b`    |
+| covolume | Theorem C         | `5 u`                               |
 
-The table includes both index charges. The chosen forms cover at least seven eighths of the
-target dimension. The three charges then give `m rem ≤ 56 f a log⁴ b`, and the admissible scale
-has `56 ≤ log b` by `New.Reduction.Data.Sizes`.
+We obtain `m rem ≤ 9 u` in `star_inequality_cubic`. The original fifth-power estimate
+follows by weakening the conclusion alone.
 
 ## Relation to the literature
 
@@ -132,6 +132,50 @@ private lemma exists_independent_targetForms_bounds {P : Parameters} (D : Data P
     exact (D.indexLe_normalizedPoincare t hy_int).mono h_translate_budget
   exact ⟨n, y, h_indep, h_near_full_rank, h_covolume_upper, h_index_upper⟩
 
+/-- **Main inequality at cubic scale.** Compare the short integral forms with the
+lower bound for the same family, retaining the logarithmic index cost. -/
+theorem star_inequality_cubic {P : Parameters} (D : Data P) :
+    D.m * D.totalRemainder ≤ 9 * D.errorUnit := by
+  obtain ⟨h_dim_pos, t, h_translate_budget, h_span_dimension⟩ :
+      0 < D.targetDim ∧ ∃ t : Finset D.chosenGL,
+      #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2) ∧
+      (1 - 4 / D.b ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ g ∈ t, (D.normalizedPoincare g).range) :=
+    D.enough_forms
+  let logNormBound := D.mainAmount - D.m * D.totalRemainder + 3 * D.errorUnit
+  let indexBudgetPerDim := 2560 * log (1 + 2 * D.b ^ 2) * (D.f * D.a * D.logB)
+  let short : Set D.ramifiedSourceForms :=
+    {φ ∈ D.integralRamified | ∀ (g : D.chosenGL) (σ : ℂ ≃+* ℂ),
+      (D.Θ 1 (D.normalizedPoincare g φ)).normSqAt σ ≤ exp logNormBound}
+  have h_index_budget :
+      #t * finrank ℂ D.ramifiedSourceForms * (512 * D.f * D.a * D.logB) ≤
+        D.targetDim * indexBudgetPerDim := by
+    have h_log_pos : 0 < D.logB := HasLogBound.pos D
+    calc
+      _ ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2) * (512 * D.f * D.a * D.logB) :=
+        mul_le_mul_of_nonneg_right h_translate_budget (by positivity)
+      _ = D.targetDim * indexBudgetPerDim := by unfold indexBudgetPerDim; ring
+  obtain ⟨n, y, h_indep, h_near_full_rank, h_covolume_upper, h_index_upper⟩ :=
+    exists_independent_targetForms_bounds D (B := logNormBound)
+      (δ := D.targetDim * indexBudgetPerDim) (r := (1 - 4 / D.b ^ 2) * D.targetDim)
+      (S := short) (fun _ h ↦ h.1) (fun _ h ↦ h.2) D.span_short_integralRamified_eq_top
+      h_index_budget h_span_dimension
+  have hn_le : n ≤ D.targetDim := by simpa using h_indep.fintype_card_le_finrank
+  have h_lower := integral_forms_long h_indep h_near_full_rank h_index_upper h_covolume_upper
+  have h_log : log D.b = D.logB := log_exp D.logB
+  have h_scale : 16384 ≤ D.logB := by
+    rw [show (16384 : ℝ) = 2 ^ 14 by norm_num]
+    exact D.le_of_hasLogBound
+  have h_error : 0 ≤ D.errorUnit := (HasLogBound.pos D).le
+  simpa only [h_log] using CovolumeComparison.weightedRemainder_le_log_cube
+    (n := n) (d := D.targetDim) (b := D.b) (A := (D.f : ℝ) * D.a)
+    (H := D.mainAmount) (r := D.m * D.totalRemainder)
+    (c := n * logNormBound) (i := D.targetDim * indexBudgetPerDim)
+    (by rw [h_log]; exact h_scale) h_dim_pos hn_le h_near_full_rank
+    (by positivity) (by
+      rw [h_log]
+      exact add_nonneg D.mainAmount_nonneg (mul_nonneg (by norm_num) h_error))
+    (le_of_eq (by rw [h_log])) (le_of_eq (by rw [h_log])) (by rw [h_log]; exact h_lower)
+
 /-- **Main inequality.** For the data `D` we have `m rem ≤ f a log⁵ b`.
 
 The parameters `P` are a multiple `q₀` of `18480` and a prime `d ≡ q₀/2 - 1 mod q₀`. The scales are
@@ -139,52 +183,6 @@ integers with `(log b) ^ 100 ≤ x`, `x ^ 1000 ≤ x₁`, `x₁ ^ 100 ≤ b` and
 `log log b ≥ 100 P.constantBound`. -/
 theorem star_inequality {P : Parameters} (D : Data P) :
     D.m * D.totalRemainder ≤ D.f * D.a * D.logB ^ 5 := by
-  -- Choose many independent images of short integral forms, bound their covolume and index from
-  -- above, and compare with the lower bound `integral_forms_long`.
-  obtain ⟨h_dim_pos, t, h_translate_budget, h_span_dimension⟩ :
-      0 < D.targetDim ∧ ∃ t : Finset D.chosenGL,
-      #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2) ∧
-      (1 - 4 / D.b ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ g ∈ t, (D.normalizedPoincare g).range) :=
-    D.enough_forms
-  let sizeError : ℝ := D.f * D.a * D.logB ^ 4
-  let logNormBound : ℝ := D.mainAmount - D.m * D.totalRemainder + sizeError
-  let indexBudgetPerDim : ℝ := 10 * log (1 + 2 * D.b ^ 2) * D.errorUnit
-  let short : Set D.ramifiedSourceForms :=
-    {φ ∈ D.integralRamified | ∀ (g : D.chosenGL) (σ : ℂ ≃+* ℂ),
-      (D.Θ 1 (D.normalizedPoincare g φ)).normSqAt σ ≤
-        exp (D.mainAmount - D.m * D.totalRemainder + 3 * D.errorUnit)}
-  have h_norm (φ) (h : φ ∈ short) (g : D.chosenGL) (σ : ℂ ≃+* ℂ) :
-      (D.Θ 1 (D.normalizedPoincare g φ)).normSqAt σ ≤ exp logNormBound := by
-    have h_size : 3 * D.errorUnit ≤ sizeError := D.le_of_hasLogBound
-    exact (h.2 g σ).trans (exp_le_exp.mpr (add_le_add_right h_size _))
-  have h_errorUnit_nonneg : 0 ≤ D.errorUnit := (HasLogBound.pos D).le
-  have h_index_budget :
-      #t * finrank ℂ D.ramifiedSourceForms * (512 * D.f * D.a * D.logB) ≤
-        D.targetDim * indexBudgetPerDim := by
-    calc #t * finrank ℂ D.ramifiedSourceForms * (512 * D.f * D.a * D.logB)
-        ≤ #t * finrank ℂ D.ramifiedSourceForms * (2 * D.errorUnit) :=
-          mul_le_mul_of_nonneg_left D.le_of_hasLogBound (by positivity)
-      _ ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2) * (2 * D.errorUnit) := by grw [h_translate_budget]
-      _ = D.targetDim * indexBudgetPerDim := by ring
-  obtain ⟨n, y, h_indep, h_near_full_rank, h_covolume_upper, h_index_upper⟩ :=
-    exists_independent_targetForms_bounds D (B := logNormBound)
-      (δ := D.targetDim * indexBudgetPerDim) (r := (1 - 4 / D.b ^ 2) * D.targetDim)
-      (S := short) (fun _ h ↦ h.1) h_norm D.span_short_integralRamified_eq_top
-      h_index_budget h_span_dimension
-  have hn_le : n ≤ D.targetDim := by simpa using h_indep.fintype_card_le_finrank
-  -- C: apply the lower bound to the same family and cancel the main amount.
-  have h_volume_index_lower :
-      D.targetDim * (D.mainAmount - 3 * sizeError) ≤
-        n * logNormBound + 2 * (D.targetDim * indexBudgetPerDim) :=
-    integral_forms_long h_indep h_near_full_rank h_index_upper h_covolume_upper
-  have h_log : log D.b = D.logB := log_exp D.logB
-  simpa only [h_log] using TauCeti.OneSidedBound.weightedRemainder_le_of_covolume_bounds
-    (n := n) (d := D.targetDim) (b := D.b) (A := (D.f : ℝ) * D.a)
-    (H := D.mainAmount) (r := D.m * D.totalRemainder)
-    (c := n * logNormBound) (i := D.targetDim * indexBudgetPerDim)
-    (by rw [h_log]; exact D.le_of_hasLogBound) h_dim_pos hn_le h_near_full_rank
-    (by positivity) (by rw [h_log]; exact add_nonneg D.mainAmount_nonneg (by positivity))
-    (le_of_eq (by rw [h_log])) (le_of_eq (by rw [h_log]))
-    (by rw [h_log, mul_assoc (3 : ℝ)]; exact h_volume_index_lower)
+  exact (star_inequality_cubic D).trans D.le_of_hasLogBound
 
 end New
