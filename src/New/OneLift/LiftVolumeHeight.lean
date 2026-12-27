@@ -812,6 +812,7 @@ private lemma liftDeterminant_height_budget_le (D : Data P) :
   have h_extra : 3 * D.frameHeight + D.m * D.denominatorBudget +
       (10 * D.m * D.x₁ + D.k * (2 * (D.f * D.m / D.k * D.b + 3 * D.x ^ 34) + 2 * D.x₁)) ≤
         D.k * D.denominatorBudget := by
+    obtain ⟨hf_upper, hf_lower⟩ := D.exact_logBounds_f
     exact D.le_of_hasLogBound (by scale_split D)
   have h_den : 0 ≤ D.denominatorBudget := (HasLogBound.pos D).le
   unfold mainPairHeightBound
