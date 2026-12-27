@@ -153,7 +153,7 @@ lemma mul_completion_cost_le {n : ℝ} (hn : (1 - 4 / D.b ^ 2) * D.targetDim ≤
 variable (D) in
 /-- **Single lifts at good twists.** There is a family of `m`-fold twists `ξ_ι = θ ι`, one for each
 prime `l` and `ι : ℂ ≃ ℚ̄_l`, with small ratios such that for `1 ≤ j ≤ m` the family
-`Z_j(1) / Z_j(ξ_ι ^ j)` has height at most `d (4 exp(256) f a log b / m - k D.directionAmount)`. -/
+`Z_j(1) / Z_j(ξ_ι ^ j)` has height at most `d (4 exp(20) f a log b / m - k D.directionAmount)`. -/
 theorem exists_hasSmallRatios_heightLe_liftDeterminant_div :
     ∃ θ : PrimePadicIso → D.MFoldTwist, D.HasSmallRatios θ ∧ ∀ j ∈ Icc 1 D.m,
       HeightLe (fun ι : PrimePadicIso ↦ D.liftDeterminant 1 j / D.liftDeterminant (θ ι) j)
@@ -208,8 +208,8 @@ private lemma heightLe_prod_liftDeterminant_one_div {θ : PrimePadicIso → D.MF
 /-- **The inverse ratio.** Let the family of `m`-fold twists `ξ_ι = θ ι`, one for each
 `ι : ℂ ≃ ℚ̄_l`, have small ratios, and suppose that for `1 ≤ j ≤ m` the family
 `D.liftDeterminant 1 j / D.liftDeterminant ξ_ι j` of quotients of Gram determinants of the `j`-th
-single lift has height at most `d (4 exp(256) f a log b / m - k D.directionAmount)`. Then the family
-`Z(1) / Z(ξ_ι)` has height at most `d (b + 4 exp(256) f a log b - D.mainAmount)`, where
+single lift has height at most `d (4 exp(20) f a log b / m - k D.directionAmount)`. Then the family
+`Z(1) / Z(ξ_ι)` has height at most `d (b + 4 exp(20) f a log b - D.mainAmount)`, where
 `D.mainAmount = m k D.directionAmount`. -/
 lemma heightLe_chainDeterminant_one_div {θ : PrimePadicIso → D.MFoldTwist} (hθ : D.HasSmallRatios θ)
     (h_single : ∀ j ∈ Icc 1 D.m,
@@ -320,7 +320,7 @@ theorem integral_forms_long_with_completion_cost
 `∑ δ_l log l ≤ δ` such that for each `ι` an `ι`-integral matrix, with determinant of valuation at
 most `δ_l`, takes `y` to forms integral at `ι`. Suppose that `y` has covolume at most `c`: the Gram
 determinant of every conjugate of the untwisted lift `D.Θ 1 y` is at most `exp c` in absolute value.
-Then `c + 2 δ ≥ d (D.mainAmount - 5 exp(256) f a log b)`. -/
+Then `c + 2 δ ≥ d (D.mainAmount - 5 exp(20) f a log b)`. -/
 theorem integral_forms_long (hn : (1 - 4 / D.b ^ 2) * D.targetDim ≤ n)
     (hδ : D.targetLattice.IndexLe y δ) (hc : D.targetLattice.CovolumeLe y c) :
     D.targetDim * (D.mainAmount - 5 * D.errorUnit) ≤ c + 2 * δ := by
