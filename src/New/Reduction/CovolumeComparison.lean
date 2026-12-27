@@ -3,7 +3,7 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-# Covolume comparison at quadratic scale
+# Covolume comparison using two sets of translates
 
 These are the parts of the one-sided bound comparison used with the sharper size,
 index and covolume estimates. The Tau Ceti release pinned here predates the new bounds.
@@ -37,45 +37,58 @@ theorem weightedRemainder_le_of_covolume_comparison {n d τ H r U L I c i R : �
   have hrank := mul_le_mul_of_nonneg_right hspan hR
   linear_combination weightedRemainder_add_defect_le hc hlower + hdef + 2 * hi + htotal + hrank
 
-private theorem covolume_scale_bounds {n d : ℕ} {b : ℝ}
-    (hb : 16384 ≤ log b) (hd : 0 < d) (hspan : (1 - 4 / b ^ 2) * (d : ℝ) ≤ n) :
-    0 < (n : ℝ) ∧ (99999 / 100000 : ℝ) * d ≤ n ∧ log (1 + 2 * b ^ 2) ≤ 2 + 2 * log b := by
-  have hb₀ : b ≠ 0 := by rintro rfl; norm_num at hb
-  have hb₂ : 16385 ^ 2 ≤ b ^ 2 := by
-    rw [← sq_abs b]
-    have h := log_le_sub_one_of_pos (abs_pos.mpr hb₀)
-    rw [log_abs] at h
-    gcongr
-    linarith
-  have hfrac : (99999 / 100000 : ℝ) ≤ 1 - 4 / b ^ 2 := by
-    have h : 4 / b ^ 2 ≤ (1 / 100000 : ℝ) :=
-      (div_le_iff₀ (sq_pos_of_ne_zero hb₀)).mpr (by linarith)
+/-- The number of selected source dimensions is at most `15 log x` per target
+dimension when the selection is made at scale `x`. -/
+private theorem log_translate_le {x : ℝ} (hx : 3 ≤ x) :
+    log (1 + 2 * x ^ 2) ≤ 3 * log x := by
+  have h : 1 + 2 * x ^ 2 ≤ x ^ 3 := by
+    nlinarith [sq_nonneg (x - 1), mul_le_mul_of_nonneg_right hx (sq_nonneg x)]
+  simpa only [log_pow, Nat.cast_ofNat] using log_le_log (by positivity) h
+
+/-- The first selection pays for every source dimension, at most `15 log x` per
+target dimension. The second pays the full price only at the level. Its other
+costs are proportional to `k`, the number of vectors added in the second selection.
+Here `A = f a`, `T = log x₁`, and `u`, `v` count selected source dimensions. -/
+theorem index_le_of_two_selections {x b d A T m u v k : ℝ}
+    (hx : 3 ≤ x) (hb : 3 ≤ b) (hd : 0 ≤ d) (hA : 0 ≤ A) (hT : 0 ≤ T) (hm : 0 ≤ m)
+    (hu : u ≤ 5 * d * log (1 + 2 * x ^ 2)) (hv : v ≤ 5 * d * log (1 + 2 * b ^ 2))
+    (hk : k ≤ 4 / x ^ 2 * d) (h₁ : log x * T ≤ log b) (h₂ : m * T ≤ x ^ 2 * log b) :
+    u * (34 * A * T) + (v * (2 * A) + k * (17 * m * A * T)) ≤ d * (608 * A * log b) := by
+  have hx₀ : 0 < x := by linarith
+  have hu' : u * (34 * A * T) ≤ d * (510 * A * log b) := by
+    calc
+      _ ≤ 5 * d * (3 * log x) * (34 * A * T) := by
+        grw [hu, log_translate_le hx]
+      _ = d * (510 * A * (log x * T)) := by ring
+      _ ≤ _ := by gcongr
+  have hv' : v * (2 * A) ≤ d * (30 * A * log b) := by
+    grw [hv, log_translate_le hb]
+    exact le_of_eq (by ring)
+  have hk' : k * (17 * m * A * T) ≤ d * (68 * A * log b) := by
+    calc
+      _ ≤ 4 / x ^ 2 * d * (17 * m * A * T) := by gcongr
+      _ = 4 / x ^ 2 * d * (17 * A * (m * T)) := by ring
+      _ ≤ 4 / x ^ 2 * d * (17 * A * (x ^ 2 * log b)) := by gcongr
+      _ = _ := by field_simp; ring
+  linear_combination hu' + hv' + hk'
+
+/-- A short family of rank at least `(1 - 4 / b²) d` pays three error units for
+size, five for the lower covolume, and at most a quarter unit for its index.
+At `b ≥ 10` these costs and the missing dimensions fit into nine units. -/
+theorem weightedRemainder_le_nine_mul {n d : ℕ} {b E H r c i : ℝ}
+    (hb : 10 ≤ b) (hd : 0 < d) (hnd : n ≤ d)
+    (hspan : (1 - 4 / b ^ 2) * (d : ℝ) ≤ n) (hE : 0 ≤ E) (hH : 0 ≤ H + 3 * E)
+    (hc : c ≤ (n : ℝ) * (H - r + 3 * E)) (hi : i ≤ (d : ℝ) * (E / 4))
+    (hlower : (d : ℝ) * (H - 5 * E) ≤ c + 2 * i) :
+    r ≤ 9 * E := by
+  have hfrac : (24 / 25 : ℝ) ≤ 1 - 4 / b ^ 2 := by
+    have hb₀ : 0 < b := by linarith
+    have h : 4 / b ^ 2 ≤ (1 / 25 : ℝ) :=
+      (div_le_iff₀ (by positivity)).mpr (by nlinarith)
     linarith
   have hdim := (mul_le_mul_of_nonneg_right hfrac (Nat.cast_nonneg d)).trans hspan
-  refine ⟨lt_of_lt_of_le (by positivity) hdim, hdim, ?_⟩
-  calc
-    log (1 + 2 * b ^ 2) ≤ log (3 * b ^ 2) := by gcongr; linarith
-    _ = log 3 + 2 * log b := by
-      rw [log_mul (by norm_num) (pow_ne_zero _ hb₀), log_pow]
-      norm_num
-    _ ≤ _ := by linarith [log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 3)]
-
-/-- A quadratic remainder estimate for a size cost of three units, a lower covolume
-cost of five units and an index cost of `512 * A * log b` per translate and source
-dimension, with at most `5 * log (1 + 2 * b²)` source dimensions per target dimension. -/
-theorem weightedRemainder_le_log_square {n d : ℕ} {b A H r c i : ℝ}
-    (hb : 16384 ≤ log b) (hd : 0 < d) (hnd : n ≤ d)
-    (hspan : (1 - 4 / b ^ 2) * (d : ℝ) ≤ n) (hA : 0 ≤ A) (hH : 0 ≤ H + 3 * (A * log b ^ 2))
-    (hc : c ≤ (n : ℝ) * (H - r + 3 * (A * log b ^ 2)))
-    (hi : i ≤ (d : ℝ) * (2560 * log (1 + 2 * b ^ 2) * (A * log b)))
-    (hlower : (d : ℝ) * (H - 5 * (A * log b ^ 2)) ≤ c + 2 * i) :
-    r ≤ 10249 * (A * log b ^ 2) := by
-  obtain ⟨hn, hdim, hlog⟩ := covolume_scale_bounds hb hd hspan
-  have : 0 ≤ log b := by linarith
-  refine weightedRemainder_le_of_covolume_comparison hn (by exact_mod_cast hnd) hdim hH
-    (by positivity) hc hi hlower ?_
-  have h : 8 * log b + 5120 * log (1 + 2 * b ^ 2) ≤ 99999 / 100000 * (10249 * log b) := by
-    linarith
-  linear_combination A * log b * h
+  have hn : 0 < (n : ℝ) := lt_of_lt_of_le (by positivity) hdim
+  exact weightedRemainder_le_of_covolume_comparison hn (by exact_mod_cast hnd) hdim hH
+    (by positivity) hc hi hlower (by linarith)
 
 end New.CovolumeComparison

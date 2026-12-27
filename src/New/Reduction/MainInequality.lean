@@ -29,13 +29,13 @@ Notions from other files:
 * `D.normalizedPoincare g`: the translate `g 𝔭` by `g : D.chosenGL` of a fixed linear map `𝔭` from
   the source `D.ramifiedSourceForms` to the target `D.targetForms`.
 * `D.integralRamified`: the source forms that are integral at every `ι : PrimePadicIso`.
-* `D.errorUnit`: the unit of loss `f a log² b`.
+* `D.errorUnit`: the unit of loss `exp(256) f a log b`.
 
 ## The inputs
 
 * Theorem A: (a) `span_short_integralRamified_eq_top` (size) and (b) `indexLe_normalizedPoincare`
-  (index), both in `New.Reduction.ShortAndEnough`.
-* Theorem B: `enough_forms` in `New.Reduction.ShortAndEnough`.
+  and `indexLe_tail` (index), all in `New.Reduction.ShortAndEnough`.
+* Theorem B: `exists_le_finrank_at_scale` in `New.Reduction.ShortAndEnough`.
 * Theorem C: `integral_forms_long` in `New.Determinant.Twist.LongForms`, from a twist for each prime
   (`TwistedLattice.covolume_add_index_nonneg`) and the height of `Z(1) / Z(ξ_ι)`
   (`heightLe_chainDeterminant_one_div`).
@@ -61,20 +61,15 @@ Notions from other files:
 
 ## The errors per dimension
 
-Put `u = f a log² b`. We keep both covolume estimates in units of `u`. Theorem B costs
-at most `5 log (1 + 2 b²)` source dimensions per target dimension and Theorem A (b) costs
-`512 f a log b` per source dimension for each translate. The two index charges together
-cost at most `10240 (1 + 1 / log b) u`. We keep the dimension deficit below a hundred-
-thousandth of the target dimension.
+Put `u = exp(256) f a log b`. The first selection uses at most `15 log x` source
+dimensions per target dimension. For these vectors the index cost is at most
+`510 f a log x log x₁`. The second selection costs at most `30 f a log b` at the
+level prime. Away from the level only its added vectors count. Their number is
+at most `4 / x²` times the target dimension, so their total contribution per target
+dimension is at most `68 f a log b`.
 
-| source   | where             | amount                              |
-|----------|-------------------|-------------------------------------|
-| size     | Theorem A (a)     | `3 u`                               |
-| index    | Theorems A (b), B | `5120 log (1 + 2 b²) · f a log b`    |
-| covolume | Theorem C         | `5 u`                               |
-
-We obtain `m rem ≤ 10249 u` in `star_inequality_quadratic`. The original fifth-power estimate
-follows by weakening the conclusion alone.
+Thus the index costs at most `608 f a log b` per target dimension. Theorem A (a)
+costs `3 u` and Theorem C costs `5 u`. The final inequality is `m rem ≤ 9 u`.
 
 ## Relation to the literature
 
@@ -91,91 +86,162 @@ namespace New
 
 open Real Finset Data Module Submodule
 
-/-- Given a finite set `t` of translates whose normalized Poincaré images have dimension at least
-`r` and satisfy `#t * dim(source) * (512 f a log b) ≤ δ`, together with a spanning set `S` of
-integral source forms whose translates all have squared norm at most `exp B` at every embedding,
-there is a linearly independent family `y : Fin n → D.targetForms` of size `n ≥ r` whose lifts have
-log-covolume at most `n * B` and index at most `δ`. -/
-private lemma exists_independent_targetForms_bounds {P : Parameters} (D : Data P) {B δ r : ℝ}
-    {t : Finset D.chosenGL} {S : Set D.ramifiedSourceForms}
-    (hS_int : S ⊆ D.integralRamified)
-    (hS_norm : ∀ φ ∈ S, ∀ (g : D.chosenGL) (σ : ℂ ≃+* ℂ),
-      (D.Θ 1 (D.normalizedPoincare g φ)).normSqAt σ ≤ exp B)
-    (hS_span : span ℂ S = ⊤)
-    (h_translate_budget : #t * finrank ℂ D.ramifiedSourceForms * (512 * D.f * D.a * D.logB) ≤ δ)
-    (h_span_dimension : r ≤ finrank ℂ ↥(⨆ g ∈ t, (D.normalizedPoincare g).range)) :
-    ∃ (n : ℕ) (y : Fin n → D.targetForms),
-      LinearIndependent ℂ y ∧
-      r ≤ n ∧
-      D.targetLattice.CovolumeLe y (n * B) ∧
-      D.targetLattice.IndexLe y δ := by
-  -- A + B: take a basis from the images of short source forms under the chosen translates.
-  obtain ⟨n, y, h_indep, h_near_full_rank, h_image_short⟩ : ∃ (n : ℕ) (y : Fin n → D.targetForms),
-      LinearIndependent ℂ y ∧ r ≤ n ∧
-      ∀ i : Fin n, ∃ g ∈ t, y i ∈ D.normalizedPoincare g '' S := by
-    let images : Set D.targetForms := ⋃ g ∈ t, D.normalizedPoincare g '' S
-    have span_eq : span ℂ images = ⨆ g ∈ t, (D.normalizedPoincare g).range := by
-      simp only [images, span_iUnion₂, span_image, hS_span, Submodule.map_top]
-    obtain ⟨y, hy_mem, -, h_indep⟩ := exists_fun_fin_finrank_span_eq ℂ images
-    refine ⟨finrank ℂ (span ℂ images), y, h_indep, by rwa [span_eq], fun i ↦ ?_⟩
-    simpa only [images, Set.mem_iUnion, exists_prop] using hy_mem i
-  -- Covolume: each form has squared length at most `exp B`.
-  have h_covolume_upper : D.targetLattice.CovolumeLe y (n * B) := by
-    refine TwistedLattice.covolumeLe_of_normSqAt_le fun i σ ↦ ?_
-    obtain ⟨g, -, φ, hφ, hφ_eq⟩ := h_image_short i
-    rw [normSqAt_targetLattice, ← hφ_eq]
-    exact hS_norm φ hφ g σ
-  -- Index: each translate in `t` contributes `512 f a log b` per dimension of the source.
-  have h_index_upper : D.targetLattice.IndexLe y δ := by
-    have hy_int (i : Fin n) : ∃ g ∈ t, y i ∈ D.normalizedPoincare g '' D.integralRamified := by
-      obtain ⟨g, hg, φ, hφ, hφ_eq⟩ := h_image_short i
-      exact ⟨g, hg, φ, hS_int hφ, hφ_eq⟩
-    exact (D.indexLe_normalizedPoincare t hy_int).mono h_translate_budget
-  exact ⟨n, y, h_indep, h_near_full_rank, h_covolume_upper, h_index_upper⟩
+/-- Extend an independent family using elements of `S`. We require only the
+dimension of `span S`, so `S` need not span the whole space. -/
+private lemma exists_extension_from_set {K V : Type*} [DivisionRing K] [AddCommGroup V]
+    [Module K V] [Module.Finite K V] {n : ℕ} {y : Fin n → V}
+    (hy : LinearIndependent K y) (S : Set V) :
+    ∃ (k : ℕ) (z : Fin k → V), (∀ i, z i ∈ S) ∧
+      LinearIndependent K (Sum.elim y z) ∧ finrank K (span K S) ≤ n + k := by
+  let Y : Submodule K V := span K (Set.range y)
+  obtain ⟨w, hw, hsp, hw'⟩ := exists_fun_fin_finrank_span_eq K (Y.mkQ '' S)
+  choose z hz hzw using fun i ↦ (Set.mem_image _ _ _).mp (hw i)
+  have hz' : LinearIndependent K (Y.mkQ ∘ z) := by rwa [← funext hzw] at hw'
+  have hi := (linearIndependent_span hy).sumElim_of_quotient z hz'
+  refine ⟨_, z, hz, hi, ?_⟩
+  have hmap : (span K S).map Y.mkQ = (span K (Set.range z)).map Y.mkQ := by
+    have hzw' : Y.mkQ ∘ z = w := funext hzw
+    rw [← span_image, ← span_image, ← Set.range_comp, hzw', hsp]
+  have hsub : span K S ≤ span K (Set.range (Sum.elim y z)) := by
+    rw [Set.Sum.elim_range, span_union]
+    have h := map_le_iff_le_comap.mp hmap.le
+    rwa [comap_map_mkQ] at h
+  simpa only [finrank_span_eq_card hi, Fintype.card_sum, Fintype.card_fin] using finrank_mono hsub
 
-/-- **Main inequality at quadratic scale.** Compare the short integral forms with the
-lower bound for the same family, retaining the logarithmic index cost. -/
-theorem star_inequality_quadratic {P : Parameters} (D : Data P) :
-    D.m * D.totalRemainder ≤ 10249 * D.errorUnit := by
-  obtain ⟨h_dim_pos, t, h_translate_budget, h_span_dimension⟩ :
-      0 < D.targetDim ∧ ∃ t : Finset D.chosenGL,
-      #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2) ∧
-      (1 - 4 / D.b ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ g ∈ t, (D.normalizedPoincare g).range) :=
-    D.enough_forms
-  let logNormBound := D.mainAmount - D.m * D.totalRemainder + 3 * D.errorUnit
-  let indexBudgetPerDim := 2560 * log (1 + 2 * D.b ^ 2) * (D.f * D.a * D.logB)
-  let short : Set D.ramifiedSourceForms :=
-    {φ ∈ D.integralRamified | ∀ (g : D.chosenGL) (σ : ℂ ≃+* ℂ),
-      (D.Θ 1 (D.normalizedPoincare g φ)).normSqAt σ ≤ exp logNormBound}
-  have h_index_budget :
-      #t * finrank ℂ D.ramifiedSourceForms * (512 * D.f * D.a * D.logB) ≤
-        D.targetDim * indexBudgetPerDim := by
-    have h_log_pos : 0 < D.logB := HasLogBound.pos D
+section Selection
+
+variable {P : Parameters} (D : Data P)
+
+/-- The first selection fixes the cost of most vectors. The second determines
+the final rank, but only the remaining codimension can contribute new vectors. -/
+private lemma exists_two_families (S : Set D.ramifiedSourceForms) (hS : span ℂ S = ⊤)
+    (t v : Finset D.chosenGL)
+    (ht : (1 - 4 / D.x ^ 2) * D.targetDim ≤
+      finrank ℂ ↥(⨆ g ∈ t, (D.normalizedPoincare g).range))
+    (hv : (1 - 4 / D.b ^ 2) * D.targetDim ≤
+      finrank ℂ ↥(⨆ g ∈ v, (D.normalizedPoincare g).range)) :
+    ∃ (n k : ℕ) (y : Fin n → D.targetForms) (z : Fin k → D.targetForms),
+      (∀ i, ∃ g ∈ t, y i ∈ D.normalizedPoincare g '' S) ∧
+      (∀ i, ∃ g ∈ v, z i ∈ D.normalizedPoincare g '' S) ∧
+      LinearIndependent ℂ (Sum.elim y z) ∧
+      (1 - 4 / D.b ^ 2) * D.targetDim ≤ ((n + k : ℕ) : ℝ) ∧
+      (k : ℝ) ≤ 4 / D.x ^ 2 * D.targetDim := by
+  let images (u : Finset D.chosenGL) : Set D.targetForms := ⋃ g ∈ u, D.normalizedPoincare g '' S
+  have hspan (u : Finset D.chosenGL) :
+      span ℂ (images u) = ⨆ g ∈ u, (D.normalizedPoincare g).range := by
+    simp only [images, span_iUnion₂, span_image, hS, Submodule.map_top]
+  rw [← hspan t] at ht
+  rw [← hspan v] at hv
+  obtain ⟨y, hy, -, hind⟩ := exists_fun_fin_finrank_span_eq ℂ (images t)
+  obtain ⟨k, z, hz, hi, hr⟩ := exists_extension_from_set hind (images v)
+  refine ⟨_, k, y, z, fun i ↦ ?_, fun i ↦ ?_, hi, hv.trans (by exact_mod_cast hr), ?_⟩
+  · simpa only [images, Set.mem_iUnion, exists_prop] using hy i
+  · simpa only [images, Set.mem_iUnion, exists_prop] using hz i
+  have hdim : (finrank ℂ (span ℂ (images t)) : ℝ) + k ≤ D.targetDim := by
+    simpa only [Fintype.card_sum, Fintype.card_fin, Nat.cast_add] using
+      (Nat.cast_le (α := ℝ)).mpr hi.fintype_card_le_finrank
+  linarith
+
+/-- Combined index bound using the full colength bound first and the
+per-vector collision cost on the extension. -/
+private lemma two_families_index {t v : Finset D.chosenGL} {n k : ℕ}
+    {y : Fin n → D.targetForms} {z : Fin k → D.targetForms}
+    (hy : ∀ i, ∃ g ∈ t, y i ∈ D.normalizedPoincare g '' D.integralRamified)
+    (hz : ∀ i, ∃ g ∈ v, z i ∈ D.normalizedPoincare g '' D.integralRamified)
+    (ht : #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.x ^ 2))
+    (hv : #v * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2))
+    (hk : (k : ℝ) ≤ 4 / D.x ^ 2 * D.targetDim) :
+    D.targetLattice.IndexLe (Sum.elim y z) (D.targetDim * (D.errorUnit / 4)) := by
+  refine ((D.indexLe_normalizedPoincare t hy).sumElim (D.indexLe_tail v hz)).mono ?_
+  have hX : 0 < D.logX₁ := HasLogBound.pos D
+  have hL : 0 < D.logB := HasLogBound.pos D
+  have h₁ : D.logX * D.logX₁ ≤ D.logB := by
     calc
-      _ ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2) * (512 * D.f * D.a * D.logB) :=
-        mul_le_mul_of_nonneg_right h_translate_budget (by positivity)
-      _ = D.targetDim * indexBudgetPerDim := by unfold indexBudgetPerDim; ring
-  obtain ⟨n, y, h_indep, h_near_full_rank, h_covolume_upper, h_index_upper⟩ :=
-    exists_independent_targetForms_bounds D (B := logNormBound)
-      (δ := D.targetDim * indexBudgetPerDim) (r := (1 - 4 / D.b ^ 2) * D.targetDim)
-      (S := short) (fun _ h ↦ h.1) (fun _ h ↦ h.2) D.span_short_integralRamified_eq_top
-      h_index_budget h_span_dimension
-  have hn_le : n ≤ D.targetDim := by simpa using h_indep.fintype_card_le_finrank
-  have h_lower := integral_forms_long h_indep h_near_full_rank h_index_upper h_covolume_upper
-  have h_log : log D.b = D.logB := log_exp D.logB
-  have h_scale : 16384 ≤ D.logB := by
-    rw [show (16384 : ℝ) = 2 ^ 14 by norm_num]
-    exact D.le_of_hasLogBound
-  have h_error : 0 ≤ D.errorUnit := (HasLogBound.pos D).le
-  simpa only [h_log] using CovolumeComparison.weightedRemainder_le_log_square
-    (n := n) (d := D.targetDim) (b := D.b) (A := (D.f : ℝ) * D.a)
-    (H := D.mainAmount) (r := D.m * D.totalRemainder)
-    (c := n * logNormBound) (i := D.targetDim * indexBudgetPerDim)
-    (by rw [h_log]; exact h_scale) h_dim_pos hn_le h_near_full_rank
-    (by positivity) (by
-      rw [h_log]
-      exact add_nonneg D.mainAmount_nonneg (mul_nonneg (by norm_num) h_error))
-    (le_of_eq (by rw [h_log])) (le_of_eq (by rw [h_log])) (by rw [h_log]; exact h_lower)
+      _ ≤ D.logX₁ ^ 2 := by rw [sq]; gcongr; scale_arith D
+      _ ≤ _ := D.le_of_hasLogBound
+  have h₂ : D.m * D.logX₁ ≤ D.x ^ 2 * D.logB := D.le_of_hasLogBound
+  have h := CovolumeComparison.index_le_of_two_selections (A := D.f * (D.a : ℝ))
+    (by exact D.le_of_hasLogBound) (by exact D.le_of_hasLogBound) (Nat.cast_nonneg _)
+    (by positivity) hX.le (Nat.cast_nonneg _) ht hv hk
+    (by rwa [show log D.x = D.logX from log_exp _, show log D.b = D.logB from log_exp _])
+    (by rwa [show log D.b = D.logB from log_exp _])
+  rw [show log D.b = D.logB from log_exp _] at h
+  have he : (2432 : ℝ) ≤ exp 256 := by
+    rw [show (256 : ℝ) = 128 + 128 by norm_num, exp_add]
+    nlinarith [add_one_le_exp 128]
+  unfold Data.errorUnit
+  linarith only [h, mul_le_mul_of_nonneg_right he
+    (by positivity : (0 : ℝ) ≤ D.targetDim * (D.f : ℝ) * D.a * D.logB)]
+
+end Selection
+
+/-- **Main inequality with one logarithm.** The first selection controls the
+cost on most of the target, and the second ensures a near-full-rank family. -/
+theorem star_inequality_linear {P : Parameters} (D : Data P) :
+    D.m * D.totalRemainder ≤ 9 * D.errorUnit := by
+  obtain ⟨t, ht, hdim⟩ := D.exists_le_finrank_at_scale
+    (HasLogBound.pos D : 0 < D.x) D.le_of_hasLogBound
+  obtain ⟨hd, v, hv, hdim'⟩ := D.enough_forms
+  let B := D.mainAmount - D.m * D.totalRemainder + 3 * D.errorUnit
+  let S : Set D.ramifiedSourceForms :=
+    {φ ∈ D.integralRamified | ∀ (g : D.chosenGL) (σ : ℂ ≃+* ℂ),
+      (D.Θ 1 (D.normalizedPoincare g φ)).normSqAt σ ≤ exp B}
+  obtain ⟨n, k, y, z, hy, hz, hi, hr, hk⟩ :=
+    exists_two_families D S D.span_short_integralRamified_eq_top t v hdim hdim'
+  let e : Fin n ⊕ Fin k ≃ Fin (n + k) := finSumFinEquiv
+  let u := Sum.elim y z ∘ e.symm
+  have hu : LinearIndependent ℂ u := hi.comp _ e.symm.injective
+  have hsize {w : D.targetForms} {s : Finset D.chosenGL}
+      (hw : ∃ g ∈ s, w ∈ D.normalizedPoincare g '' S) (σ : ℂ ≃+* ℂ) :
+      D.targetLattice.normSqAt w σ ≤ exp B := by
+    obtain ⟨g, -, φ, hφ, rfl⟩ := hw
+    rw [normSqAt_targetLattice]
+    exact hφ.2 g σ
+  have hc : D.targetLattice.CovolumeLe u (((n + k : ℕ) : ℝ) * B) := by
+    refine TwistedLattice.covolumeLe_of_normSqAt_le fun i σ ↦ ?_
+    simp only [u, Function.comp_apply]
+    cases e.symm i with
+    | inl j => exact hsize (hy j) σ
+    | inr j => exact hsize (hz j) σ
+  have hint {w : D.targetForms} {s : Finset D.chosenGL}
+      (hw : ∃ g ∈ s, w ∈ D.normalizedPoincare g '' S) :
+      ∃ g ∈ s, w ∈ D.normalizedPoincare g '' D.integralRamified := by
+    obtain ⟨g, hg, φ, hφ, rfl⟩ := hw
+    exact ⟨g, hg, φ, hφ.1, rfl⟩
+  have hidx : D.targetLattice.IndexLe u (D.targetDim * (D.errorUnit / 4)) := by
+    refine .of_comp_equiv e ?_
+    rw [show u ∘ e = Sum.elim y z by ext i; simp [u]]
+    exact two_families_index D (fun i ↦ hint (hy i)) (fun i ↦ hint (hz i)) ht hv hk
+  have hlow := integral_forms_long hu hr hidx hc
+  have hn : n + k ≤ D.targetDim := by simpa using hu.fintype_card_le_finrank
+  have he : 0 ≤ D.errorUnit := (HasLogBound.pos D).le
+  exact CovolumeComparison.weightedRemainder_le_nine_mul
+    D.le_of_hasLogBound hd hn hr he (add_nonneg D.mainAmount_nonneg
+      (mul_nonneg (by norm_num) he)) le_rfl le_rfl hlow
+
+/-- A quantitative comparison on the entire admissible range. This compares the
+two upper bounds, without a sign hypothesis on the remainder. -/
+theorem star_linear_bound_comparison {P : Parameters} (D : Data P) :
+    (10 : ℝ) ^ 10000 * (9 * D.errorUnit) < D.f * D.a * D.logB ^ 5 := by
+  have h₂ : (10 : ℝ) ^ 2 ≤ exp 5 := by
+    calc
+      _ ≤ (1 / 8 + 1 : ℝ) ^ 40 := by norm_num
+      _ ≤ exp (1 / 8) ^ 40 := pow_le_pow_left₀ (by norm_num) (add_one_le_exp _) _
+      _ = exp 5 := by rw [← exp_natCast_mul]; norm_num
+  have h : (10 : ℝ) ^ 10000 ≤ exp 25000 := by
+    calc
+      _ = ((10 : ℝ) ^ 2) ^ 5000 := by rw [← pow_mul]
+      _ ≤ exp 5 ^ 5000 := pow_le_pow_left₀ (by norm_num) h₂ _
+      _ = exp 25000 := by rw [← exp_natCast_mul]; norm_num
+  have hl : exp 25000 * (9 * exp 256 * D.logB) < D.logB ^ 5 := D.lt_of_hasLogBound
+  have hf : (0 : ℝ) < D.f := HasLogBound.pos D
+  have ha : (0 : ℝ) < D.a := HasLogBound.pos D
+  refine lt_of_le_of_lt (mul_le_mul_of_nonneg_right h
+    (mul_nonneg (by norm_num) (HasLogBound.pos D).le)) ?_
+  unfold Data.errorUnit
+  calc
+    _ = D.f * D.a * (exp 25000 * (9 * exp 256 * D.logB)) := by ring
+    _ < _ := mul_lt_mul_of_pos_left hl (mul_pos hf ha)
 
 /-- **Main inequality.** For the data `D` we have `m rem ≤ f a log⁵ b`.
 
@@ -184,7 +250,7 @@ integers with `(log b) ^ 100 ≤ x`, `x ^ 1000 ≤ x₁`, `x₁ ^ 100 ≤ b` and
 `log log b ≥ 100 P.constantBound`. -/
 theorem star_inequality {P : Parameters} (D : Data P) :
     D.m * D.totalRemainder ≤ D.f * D.a * D.logB ^ 5 := by
-  refine (star_inequality_quadratic D).trans ?_
+  refine (star_inequality_linear D).trans ?_
   calc
     _ ≤ 2 ^ 14 * D.errorUnit :=
       mul_le_mul_of_nonneg_right (by norm_num) (HasLogBound.pos D).le

@@ -40,8 +40,8 @@ Notions from other files:
 * `D.Θ ϑ` is the chain of lifts `Θ_ϑ` of target forms for the twist `ϑ`.
 * `D.targetLattice` records which target forms are integral at each `ι`, and its `IndexLe y δ` says
   that at every `ι ∣ l` the family `y` becomes integral with loss `δ_l`, where `∑ δ_l log l ≤ δ`.
-* `D.gain l` is the divisibility asked of the chain at `l`; `D.errorUnit` is `f a log² b`, with
-  `D.logB` standing for `log b`.
+* `D.gain l` is the divisibility asked of the chain at `l`; `D.errorUnit` is `exp(256) f a log b`.
+  Here `D.logB` stands for `log b`.
 -/
 
 @[expose] public section
@@ -180,7 +180,7 @@ lemma normSqAt_normalizedPoincare (s : D.chosenGL) (φ : D.ramifiedSourceForms) 
 /-! ### Theorem A -/
 
 /-- **Theorem A (a).** The source is spanned by the forms `φ` that are integral at every prime `l`
-and `l`-adic place of `ℂ` and satisfy `‖Θ₁ s 𝔭 φ‖_σ² ≤ exp (main - m rem + 3 f a log² b)`
+and `l`-adic place of `ℂ` and satisfy `‖Θ₁ s 𝔭 φ‖_σ² ≤ exp (main - m rem + 3 exp(256) f a log b)`
 for all `s` in the finite group `D.chosenGL` and all automorphisms `σ` of `ℂ`. Here
 `s 𝔭 = D.normalizedPoincare s` maps the source to the target, `Θ₁ = D.Θ 1` is the chain of `m = D.m`
 lifts for the trivial twist, and `‖·‖_σ²` is the squared norm of the conjugate form. In the bound:
@@ -220,8 +220,11 @@ theorem span_short_integralRamified_eq_top :
       (D.Θ 1 (D.projectedPoincare s φ)).normSqAt σ ≤
         exp (D.x ^ 99 + (D.errorUnit + chainLogBound)) :=
     normSqAt_goodProjTranslate_le h_composite_size
-  have h_error_budget : D.x ^ 99 + 512 * D.f * D.a * D.logB + 2 * D.b ≤ D.errorUnit :=
-    D.le_of_hasLogBound
+  have h_error_budget : D.x ^ 99 + 512 * D.f * D.a * D.logB + 2 * D.b ≤ D.errorUnit := by
+    obtain ⟨hf_upper, hf_lower⟩ := D.exact_logBounds_f
+    have hL : 0 < D.logB := HasLogBound.pos D
+    grw [show (512 : ℝ) ≤ 2 ^ 9 by norm_num]
+    exact D.le_of_hasLogBound (by scale_split D)
   -- The rational normalization adds `2 log c_B` to the log squared norm, cancelling the
   -- finite-place gains. The rounding and allowed local losses enter the error budget.
   grw [D.normSqAt_normalizedPoincare, h_projected_size, ← exp_add, exp_le_exp, chainLogBound_def]
@@ -277,24 +280,12 @@ lemma normalizedPoincare_mem_integralVectors {ι : PrimePadicIso} (s : D.chosenG
   rw [h_smul]
   exact goodProjTranslate_mem_integralForms ι.place h_lift_mem s
 
-/-- Fix `s` in the finite group `D.chosenGL`. A finite family `y` of target forms
-`s 𝔭 φ = D.normalizedPoincare s φ`, with each `φ` a ramified source form integral at every `ι`, has
-logarithmic index at most `δ = dim src · 512 f a log b` in `D.targetLattice`, where `src` is
-`D.ramifiedSourceForms`. -/
-lemma indexLe_of_mem_image_normalizedPoincare (s : D.chosenGL) {n : ℕ} {y : Fin n → D.targetForms}
-    (hy : ∀ i : Fin n, y i ∈ D.normalizedPoincare s '' D.integralRamified) :
-    D.targetLattice.IndexLe y (finrank ℂ D.ramifiedSourceForms * (512 * D.f * D.a * D.logB)) := by
-  -- At `ι ∣ l` the map `s 𝔭` takes a submodule of colength `j ≤ err_l D_X` to integral target
-  -- forms, `D_X` being the dimension of the space of all source forms. So `e l = D_X err_l` serves,
-  -- and `D_X ≤ 2 dim src`.
-  refine TwistedLattice.indexLe_of_colengthDvd
-    (e := fun l ↦ finrank ℂ D.SourceForm * D.allowedLoss l)
-    (fun l ↦ mul_nonneg (by positivity) (D.allowedLoss_nonneg l)) (fun U _ ↦ ?_) fun ι ↦ ?_
-  · have h_logB : 0 < D.logB := HasLogBound.pos D
-    simp only [mul_assoc _ (D.allowedLoss _), ← mul_sum]
-    grw [sum_allowedLoss_mul_log_le, finrank_sourceForm_le_two_mul]
-    push_cast
-    exact le_of_eq (by ring)
+/-- The fixed-translate index estimate before summation over primes. -/
+private lemma normalizedPoincare_colength (s : D.chosenGL) {n : ℕ} {y : Fin n → D.targetForms}
+    (hy : ∀ i : Fin n, y i ∈ D.normalizedPoincare s '' D.integralRamified) (ι : PrimePadicIso) :
+    ∃ (j : ℕ) (M : Submodule ι.valuationSubring D.targetForms),
+      j ≤ finrank ℂ D.SourceForm * D.indexLoss ι.prime ∧ (∀ i : Fin n, y i ∈ M) ∧
+      Submodule.ColengthDvd M (D.targetLattice.integralVectors ι) ((ι.prime : ℕ) ^ j) := by
   let : PadicPlace ι.prime := ι.place
   -- On `S` the chain has valuation at least `gain_l - err_l`, for all twists prime to `l`.
   obtain ⟨j, S, hj, h_index, h_gauge⟩ :=
@@ -314,17 +305,131 @@ lemma indexLe_of_mem_image_normalizedPoincare (s : D.chosenGL) {n : ℕ} {y : Fi
   exact ⟨j, M.map A, hj.trans_eq (mul_comm _ _), fun i ↦ Set.image_mono h_subset (hy i),
     h_source.map A le_sup_left (map_comap_le A _)⟩
 
+/-- Fix `s` in the finite group `D.chosenGL`. A finite family `y` of target forms
+`s 𝔭 φ = D.normalizedPoincare s φ`, with each `φ` a ramified source form integral at every `ι`, has
+logarithmic index at most `δ = dim src · 34 f a log x₁` in `D.targetLattice`, where `src` is
+`D.ramifiedSourceForms`. -/
+lemma indexLe_of_mem_image_normalizedPoincare (s : D.chosenGL) {n : ℕ} {y : Fin n → D.targetForms}
+    (hy : ∀ i : Fin n, y i ∈ D.normalizedPoincare s '' D.integralRamified) :
+    D.targetLattice.IndexLe y (finrank ℂ D.ramifiedSourceForms * (34 * D.f * D.a * D.logX₁)) := by
+  -- The colength of the submodule mapped to integral forms at ι ∣ l is bounded by
+  -- D_X · indexLoss(l). Here D_X is the dimension of all source forms, at most twice
+  -- the dimension of the ramified source space. The valuation loss is accounted for separately.
+  refine TwistedLattice.indexLe_of_colengthDvd
+    (e := fun l ↦ finrank ℂ D.SourceForm * D.indexLoss l)
+    (fun l ↦ mul_nonneg (by positivity) (D.indexLoss_nonneg l)) (fun U _ ↦ ?_)
+    (D.normalizedPoincare_colength s hy)
+  · have hx : 0 < D.logX₁ := HasLogBound.pos D
+    simp only [mul_assoc _ (D.indexLoss _), ← mul_sum]
+    grw [sum_indexLoss_mul_log_le, finrank_sourceForm_le_two_mul]
+    push_cast
+    exact le_of_eq (by ring)
+
 /-- **Theorem A (b).** A finite family `y` of target forms `s 𝔭 φ = D.normalizedPoincare s φ`, with
 `s` in a set `t` of translates and `φ` in the source `src = D.ramifiedSourceForms` integral at every
-`ι`, has logarithmic index at most `δ = #t · dim src · 512 f a log b` in the target lattice. -/
+`ι`, has logarithmic index at most `δ = #t · dim src · 34 f a log x₁` in the target lattice. -/
 theorem indexLe_normalizedPoincare (t : Finset D.chosenGL) {n : ℕ} {y : Fin n → D.targetForms}
     (hy : ∀ i : Fin n, ∃ s ∈ t, y i ∈ D.normalizedPoincare s '' D.integralRamified) :
     D.targetLattice.IndexLe y
-      (#t * finrank ℂ D.ramifiedSourceForms * (512 * D.f * D.a * D.logB)) := by
+      (#t * finrank ℂ D.ramifiedSourceForms * (34 * D.f * D.a * D.logX₁)) := by
   -- Sort the family by translates; indices add over a union of families.
   rw [mul_assoc]
   exact TwistedLattice.indexLe_card_mul t
     (fun s _ _ _ ↦ D.indexLe_of_mem_image_normalizedPoincare s) hy
+
+/-- In the second selection, at a small non-split prime, one may pay the
+collision exponent on each remaining vector instead of a whole colength. -/
+private lemma collision_smul_mem_integralVectors {ι : PrimePadicIso} (s : D.chosenGL)
+    (hp : ι.prime ∈ D.smallNonsplitPrimes) (he : D.IsExceptional ι.prime)
+    {y : D.targetForms} (hy : y ∈ D.normalizedPoincare s '' D.integralRamified) :
+    ((ι.prime : ℕ) : ι.valuationSubring) ^ D.collisionExponent ι.prime • y ∈
+      D.targetLattice.integralVectors ι := by
+  let : PadicPlace ι.prime := ι.place
+  let A : D.ramifiedSourceForms →ₗ[ι.valuationSubring] D.targetForms :=
+    (D.normalizedPoincare s).restrictScalars _
+  obtain ⟨φ, hφ, rfl⟩ := hy
+  change _ • A φ ∈ _
+  rw [← A.map_smul]
+  refine D.normalizedPoincare_mem_integralVectors s fun ϑ Ψ hΨ hϑ ↦ ?_
+  obtain ⟨Λ, hΛ⟩ : ∃ Λ : Finset (FinPlace D.E), D.IsFullMark Λ :=
+    D.exists_isFullMark (mem_smallNonsplitPrimes_iff_isSmallNonsplit.1 hp).1 he
+  rw [allowedLoss, ite_eq_left hp]
+  apply hΨ.gaugeLe_compositeLift_of_isFullMark hϑ hΛ
+  apply Submodule.mem_sup_right
+  exact ⟨_, hφ ι, rfl⟩
+
+/-- At an exceptional prime, the scalar cost per selected vector is bounded
+by `m` times the colength cost per source dimension. -/
+private lemma collisionExponent_le_mul_indexLoss {p : ℕ} [hp : Fact p.Prime]
+    (h : p ∈ D.smallNonsplitPrimes ∧ D.IsExceptional p) :
+    (D.collisionExponent p : ℝ) ≤ D.m * D.indexLoss p := by
+  have hp₀ : (0 : ℝ) < p := mod_cast hp.out.pos
+  have hm₀ : (0 : ℝ) < D.m := HasLogBound.pos D
+  have hp_size : D.HasLogUpper p D.logX₁ := D.hasLogUpper_of_le_of_nonneg
+    (mem_smallNonsplitPrimes_iff_isSmallNonsplit.1 h.1).1.le p.cast_nonneg
+  have h_small : (p : ℝ) / D.m ≤ D.f * D.a := D.le_of_hasLogBound
+  have h_exponent : (D.collisionExponent p : ℝ) ≤ 2 * D.m * D.f * D.a / p + 1 := by
+    rw [collisionExponent]
+    exact (Nat.ceil_lt_add_one (by positivity)).le.trans_eq (by ring)
+  rw [indexLoss, ite_eq_left h]
+  refine h_exponent.trans ?_
+  rw [← mul_div_assoc, div_add_one hp₀.ne', div_le_div_iff_of_pos_right hp₀]
+  linarith only [(div_le_iff₀ hm₀).mp h_small, hp₀]
+
+/-- The level is charged per source dimension, while the exceptional primes
+are charged per vector. This is useful for the short tail of a basis. -/
+private lemma indexLe_tail_single (s : D.chosenGL) {n : ℕ} {y : Fin n → D.targetForms}
+    (hy : ∀ i : Fin n, y i ∈ D.normalizedPoincare s '' D.integralRamified) :
+    D.targetLattice.IndexLe y (finrank ℂ D.ramifiedSourceForms * (2 * D.f * D.a) +
+      n * (17 * D.m * D.f * D.a * D.logX₁)) := by
+  have hN : 0 < log D.N := HasLogBound.pos D
+  let level : ℕ → ℝ := fun p ↦
+    if p = D.N then finrank ℂ D.SourceForm * (D.f * (D.a : ℝ) / log D.N) else 0
+  have hlevel (p : ℕ) : 0 ≤ level p := by unfold level; split <;> positivity
+  refine ⟨fun p ↦ level p + n * (D.m * D.indexLoss p),
+    fun p ↦ add_nonneg (hlevel p) (mul_nonneg (by positivity)
+      (mul_nonneg (by positivity) (D.indexLoss_nonneg p))), fun U _ ↦ ?_, fun ι ↦ ?_⟩
+  · simp only [add_mul, sum_add_distrib, mul_assoc, ← mul_sum]
+    apply add_le_add
+    · simp only [level, ite_mul, zero_mul, sum_ite_eq']
+      split
+      · have hd : (finrank ℂ D.SourceForm : ℝ) ≤ 2 * finrank ℂ D.ramifiedSourceForms := by
+          exact_mod_cast D.finrank_sourceForm_le_two_mul
+        rw [mul_assoc, div_mul_cancel₀ _ hN.ne']
+        grw [hd]
+        exact le_of_eq (by ring)
+      · positivity
+    · grw [D.sum_indexLoss_mul_log_le]
+      exact le_of_eq (by ring)
+  by_cases h : ι.prime ∈ D.smallNonsplitPrimes ∧ D.IsExceptional ι.prime
+  · let a : ι.valuationSubring :=
+      ((ι.prime : ℕ) : ι.valuationSubring) ^ D.collisionExponent ι.prime
+    refine ⟨a • 1, TwistedLattice.carries_of_dvd (j := n * D.collisionExponent ι.prime) ?_ ?_ ?_⟩
+    · rw [Nat.cast_mul]
+      exact le_add_of_nonneg_of_le (hlevel _)
+        (mul_le_mul_of_nonneg_left (D.collisionExponent_le_mul_indexLoss h) (by positivity))
+    · simp [a, ← pow_mul, Nat.mul_comm]
+    · intro i
+      simpa [Matrix.smul_apply, Matrix.one_apply, ite_smul, a] using
+        D.collision_smul_mem_integralVectors s h.1 h.2 (hy i)
+  obtain ⟨j, M, hj, hyM, hM⟩ := D.normalizedPoincare_colength s hy ι
+  obtain ⟨u, hu, hrows⟩ := hM.exists_matrix y hyM
+  refine ⟨u, TwistedLattice.carries_of_dvd (hj.trans ?_) hu hrows⟩
+  refine le_add_of_le_of_nonneg ?_ (mul_nonneg (by positivity)
+    (mul_nonneg (by positivity) (D.indexLoss_nonneg _)))
+  rw [indexLoss, ite_eq_right h]
+  simp [level, mul_ite]
+
+/-- Index for a tail of `n` forms taken from `t` translates. The level term depends
+on `#t`, the exceptional-prime term only on `n`. -/
+theorem indexLe_tail (t : Finset D.chosenGL) {n : ℕ} {y : Fin n → D.targetForms}
+    (hy : ∀ i : Fin n, ∃ s ∈ t, y i ∈ D.normalizedPoincare s '' D.integralRamified) :
+    D.targetLattice.IndexLe y
+      (#t * finrank ℂ D.ramifiedSourceForms * (2 * D.f * D.a) +
+        n * (17 * D.m * D.f * D.a * D.logX₁)) := by
+  rw [mul_assoc]
+  simpa only [Fintype.card_fin] using TwistedLattice.indexLe_card_mul_add t
+    (fun s _ _ _ ↦ D.indexLe_tail_single s) hy
 
 /-! ### Theorem B -/
 
@@ -338,6 +443,28 @@ lemma range_normalizedPoincare (s : D.chosenGL) :
 
 lemma targetDim_pos : 0 < D.targetDim := D.finrank_targetForms_ne_zero.pos
 
+/-- Run the spreading argument at any scale `c` between zero and `b`.
+The same family and the same ramified subspace meet the weaker requirements. -/
+theorem exists_le_finrank_at_scale {c : ℝ} (hc : 0 < c) (hcb : c ≤ D.b) :
+    ∃ t : Finset D.chosenGL,
+      #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * c ^ 2) ∧
+      (1 - 4 / c ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ s ∈ t, (D.normalizedPoincare s).range) := by
+  have : Nontrivial D.SourceForm := D.sourceFormCoords.nontrivial
+  have h_spread : TauCeti.IsSpread D.goodPoincare (3 / (16 * D.b ^ 2)) := by
+    convert D.isSpread_goodPoincare using 1
+    ring
+  have h_codim : (finrank ℂ D.SourceForm : ℝ) - finrank ℂ D.ramifiedSourceForms ≤
+      (c ^ 8)⁻¹ * finrank ℂ D.SourceForm := by
+    calc (finrank ℂ D.SourceForm : ℝ) - finrank ℂ D.ramifiedSourceForms
+        ≤ D.f / (D.N - 1) * finrank ℂ D.SourceForm := by linarith [D.le_finrank_ramifiedSourceForms]
+      _ ≤ (D.b ^ 8)⁻¹ * finrank ℂ D.SourceForm := by grw [D.f_div_N_sub_one_le]
+      _ ≤ (c ^ 8)⁻¹ * finrank ℂ D.SourceForm := by gcongr
+  have h := h_spread.mono (show 3 / (16 * D.b ^ 2) ≤ 3 / (16 * c ^ 2) by gcongr)
+  obtain ⟨t, h_count, h_dim⟩ := h.exists_card_mul_finrank_le_and_le_finrank_biSup_map
+    hc.ne' finrank_pos D.ramifiedSourceForms h_codim
+  refine ⟨t, by rw [mul_right_comm]; exact h_count, ?_⟩
+  rwa [iSup_congr fun s ↦ iSup_congr fun _ ↦ D.range_normalizedPoincare s]
+
 /-- There is a set `t` of elements of the finite group `D.chosenGL = ∏ GL_r(𝔽_w)` (product over the
 chosen places `w` above the two level primes) with `#t · dim src ≤ 5 d_T log (1 + 2 b²)` such that
 the spaces `s 𝔭 src`, `s ∈ t`, span at least `(1 - 4 / b²) d_T` dimensions. Here
@@ -346,20 +473,8 @@ the spaces `s 𝔭 src`, `s ∈ t`, span at least `(1 - 4 / b²) d_T` dimensions
 theorem exists_le_finrank_iSup_range_normalizedPoincare :
     ∃ t : Finset D.chosenGL,
       #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2) ∧
-      (1 - 4 / D.b ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ s ∈ t, (D.normalizedPoincare s).range) := by
-  have : Nontrivial D.SourceForm := D.sourceFormCoords.nontrivial
-  have h_spread : TauCeti.IsSpread D.goodPoincare (3 / (16 * D.b ^ 2)) := by
-    convert D.isSpread_goodPoincare using 1
-    ring
-  have h_codim : (finrank ℂ D.SourceForm : ℝ) - finrank ℂ D.ramifiedSourceForms ≤
-      (D.b ^ 8)⁻¹ * finrank ℂ D.SourceForm := by
-    calc (finrank ℂ D.SourceForm : ℝ) - finrank ℂ D.ramifiedSourceForms
-        ≤ D.f / (D.N - 1) * finrank ℂ D.SourceForm := by linarith [D.le_finrank_ramifiedSourceForms]
-      _ ≤ (D.b ^ 8)⁻¹ * finrank ℂ D.SourceForm := by grw [D.f_div_N_sub_one_le]
-  obtain ⟨t, h_count, _⟩ := h_spread.exists_card_mul_finrank_le_and_le_finrank_biSup_map
-    (HasLogBound.pos D).ne' finrank_pos D.ramifiedSourceForms h_codim
-  refine ⟨t, by rw [mul_right_comm]; exact h_count, ?_⟩
-  rwa [iSup_congr fun s ↦ iSup_congr fun _ ↦ D.range_normalizedPoincare s]
+      (1 - 4 / D.b ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ s ∈ t, (D.normalizedPoincare s).range) :=
+  D.exists_le_finrank_at_scale (HasLogBound.pos D) le_rfl
 
 /-- **Theorem B**, the bound on the dimension spanned by few translates. The target has dimension
 `d_T = D.targetDim ≥ 1`, and there is a set `t` of elements of the finite group `D.chosenGL` with
