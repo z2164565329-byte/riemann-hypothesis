@@ -224,7 +224,7 @@ lemma IsMainPair.isRamified {p : D.CriticalPair} {j : ℕ}
 
 end CriticalPair
 
-/-- The bound `denominatorBudget = f a log³ b / (m k)` for the sum over all primes of the
+/-- The bound `denominatorBudget = f a log² b / (m k)` for the sum over all primes of the
 logarithmic denominator bounds. The numerator is `D.errorUnit`, with `f` the number of infinite
 places of `E`, `b` the weight scale of the data and `a = x b` for `x` the length of the prime sum;
 `m` is the number of lifts and `k = r + 1 - m`. -/
