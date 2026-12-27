@@ -9,7 +9,7 @@ import Lib.General.LinearAlgebra.MatrixNormBounds
 import New.Reduction.Data.Sizes
 import New.UpperBound.Divisibility.ChainDatumExpansion
 import New.UpperBound.Divisibility.ChainValuation
-import TauCeti.NumberTheory.LFunctions.Zeros.OneSidedBound.Row.Sizes
+import New.UpperBound.Size.RowCost
 
 /-!
 # Archimedean size of the composite lift, and passage to target forms by the good projection
@@ -253,19 +253,13 @@ lemma sqrt_weylNormSq_jetMap_le (σ : ℂ ≃+* ℂ) (t : D.Translations)
 
 /-- The chain has `m = D.m` lifts, and `rowSizeSum j` adds the sizes `s_∞ = D.jetSize` of the row
 lengths of the Young diagrams of the weight of lift `j`. The sum over `j < m` is at most
-`chainSize = m (#Φ_a s_∞(a) + k ∑ τ, s_∞(κ(τ)))` plus half of `errorUnit = f a log³ b`. Here
+`chainSize = m (#Φ_a s_∞(a) + k ∑ τ, s_∞(κ(τ)))` plus half of `errorUnit = f a log² b`. Here
 `Φ_a = D.aPlaces`, `k = D.k` is the rank of the source, `κ(τ) = D.weight τ` is the weight at the
 infinite place `τ`, `f` is the number of infinite places, and `a = x b` for the scales `x`, `b`. -/
 lemma sum_rowSizeSum_le :
     ∑ j ∈ range D.m, D.rowSizeSum j ≤ D.chainSize + D.errorUnit / 2 := by
   have h_log : log (D.natB : ℝ) = D.logB := by rw [← D.exp_logB, log_exp]
-  have h_logB : 13 ≤ log (D.natB : ℝ) := by
-    rw [h_log]
-    scale_arith D
-  have hm : D.m ≤ D.natX := by
-    have hm' : (D.m : ℝ) ≤ D.x := D.le_of_hasLogBound
-    rw [show D.x = (D.natX : ℝ) from D.exp_logX] at hm'
-    exact_mod_cast hm'
+  have hb₄ : 4 ≤ D.natB := D.nat_le_of_hasLogBound
   have hx₁ : D.natX ≤ D.natX₁ := by
     exact_mod_cast (by
       rw [← D.exp_logX, ← D.exp_logX₁]
@@ -280,24 +274,22 @@ lemma sum_rowSizeSum_le :
   -- The actual row length is bounded by the reference length plus its slack.
   have h_row (j : ℕ) (hj : j < D.m) (τ : D.Φ) (i : ℕ) :=
     D.diagramWeight_le_rowMainLength_add_rowSlack hj τ i
-  have h_cap (j : ℕ) (hj : j < D.m) (τ : D.Φ) (i : ℕ) :
-      diagramWeight (rankAt fun _ : D.Φ ↦ D.X (j + 1)) D.columnCount (τ, i) ≤ 2 * D.a :=
-    (h_row j hj τ i).trans (D.rowMainLength_add_rowSlack_le τ i)
-  -- Tau Ceti sums the row costs and absorbs the resulting slack into half the error unit.
-  simpa only [rowSizeSum, jetSize, chainSize, errorUnit, f, a, h_log, Core.numInfPlaces,
-    Nat.card_eq_fintype_card] using
-    Finset.sum_row_size_sum_le D.aPlaces D.weight D.n
-      (fun j τ i ↦ diagramWeight (rankAt fun _ : D.Φ ↦ D.X (j + 1)) D.columnCount (τ, i))
-      (x := D.natX) (x₁ := D.natX₁) (b := D.natB) (g := D.halfGap) (k := D.k)
-      hm hx₁ hxb
-      h_logB h_period (by rw [h_log]; exact D.log_M_div_bigOmega_mem_Icc.2)
-      (fun j hj ↦ by
-        have h_upper := D.hasLogUpper_of_le (D.n_mono hj.le)
-        exact D.nat_le_of_hasLogBound)
-      (fun j hj τ i _ ↦ h_cap j hj τ i)
-      (fun j hj τ i _ ↦ by
-        simpa only [rowMainLength, columnCount_one, firstRowExcess, rowSlack, offWeight, a]
-          using h_row j hj τ i)
+  -- Sum the extra row costs before using the size of the chain.
+  have h_linear : ∑ j ∈ range D.m, D.rowSizeSum j ≤
+      D.chainSize + D.m * (D.f * (78 * D.logB * D.b)) := by
+    simpa only [rowSizeSum, jetSize, chainSize, f, a, b, D.exp_logB, h_log, Core.numInfPlaces,
+      Nat.card_eq_fintype_card] using
+      Finset.sum_row_size_sum_le_log D.aPlaces D.weight D.n
+        (fun j τ i ↦ diagramWeight (rankAt fun _ : D.Φ ↦ D.X (j + 1)) D.columnCount (τ, i))
+        (x := D.natX) (x₁ := D.natX₁) (b := D.natB) (g := D.halfGap) (k := D.k)
+        hx₁ hxb hb₄ h_period (by rw [h_log]; exact D.log_M_div_bigOmega_mem_Icc.2)
+        (fun j hj ↦ by
+          have h_upper := D.hasLogUpper_of_le (D.n_mono hj.le)
+          exact D.nat_le_of_hasLogBound)
+        (fun j hj τ i _ ↦ by
+          simpa only [rowMainLength, columnCount_one, firstRowExcess, rowSlack, offWeight, a]
+            using h_row j hj τ i)
+  exact h_linear.trans (add_le_add_right D.le_of_hasLogBound _)
 
 /-- The main term `chainSize = m (#Φ_a s_∞(a) + k ∑ τ, s_∞(κ(τ)))` of the size of the chain of `m`
 lifts, less the saving `#Φ_a a log N` from the restriction, is at most
@@ -374,7 +366,7 @@ function whose sum is invariant, with `∑ t, |σ (Ψ t)| ≤ exp (D.x ^ 60)` am
 `restrictedChain TameChar.one Ψ φ` lifts the form `φ` from `X_0` to `X_m` with these translates,
 combines the results by `Ψ` and restricts to `Y_m`. If the values of `σ φ` have squared norm at most
 `exp B`, then those of the `σ`-conjugate of the lift have squared norm at most `exp (B + β)`, where
-`β = h_main - m rem + 2 ∑ gain_p log p + f a log³ b`. Here `h_main = D.mainAmount` is a difference
+`β = h_main - m rem + 2 ∑ gain_p log p + f a log² b`. Here `h_main = D.mainAmount` is a difference
 of archimedean sizes and prime sums, and `rem = D.totalRemainder` one of prime sums and their
 expected mean `D.mainPrimeSum`, `gain_p` is the divisibility asked at a prime `p < D.x₁` that does
 not split in `ℚ(√-d)`, `f` is the number of infinite places of `E`, and `a = x b` for the scales
@@ -422,7 +414,7 @@ automorphism of `ℂ`. `compositeLift TameChar.one Ψ φ` lifts the form `φ` fr
 `X_0` over `E = D.E` to `X_m` by `m = D.m` theta lifts, with the glued tensor as Schwartz data, and
 restricts to `Y_m`; `Gf` denotes finite adelic points. If the values of `σ φ` have squared norm at
 most `exp B`, then those of the `σ`-conjugate of the lift have squared norm at most `exp (B + β)`,
-where `β = h_main - m rem + 2 ∑ gain_p log p + f a log³ b`. Here `h_main = D.mainAmount` is a
+where `β = h_main - m rem + 2 ∑ gain_p log p + f a log² b`. Here `h_main = D.mainAmount` is a
 difference of archimedean sizes and prime sums, and `rem = D.totalRemainder` one of prime sums and
 their expected mean `D.mainPrimeSum`, `gain_p` is the divisibility asked at a prime `p < D.x₁` that
 does not split in `ℚ(√-d)`, `f` is the number of infinite places of `E`, and `a = x b` for the
