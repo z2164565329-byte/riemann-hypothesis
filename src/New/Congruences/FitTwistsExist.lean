@@ -266,7 +266,12 @@ lemma sum_clearingBound_add_padicValNat_le (T : Finset ℕ) (hT : ∀ l ∈ T, l
           (isNegligible_denominatorError D).sum_mul_log_le T hT,
           sum_padicValNat_mul_log_le T hT (a := D.chosenGroupOrder) le_rfl,
           (isNegligible_padicValNat_card_stdClasses D).sum_mul_log_le T hT]
-    _ ≤ D.denominatorBudget := D.le_of_hasLogBound (by scale_split D)
+    _ ≤ D.denominatorBudget := by
+        obtain ⟨hf_upper, hf_lower⟩ := D.exact_logBounds_f
+        have hb : 0 < D.b := HasLogBound.pos D
+        have hL : 0 < D.logB := HasLogBound.pos D
+        grw [show (4 : ℝ) * 10 ^ 6 ≤ 2 ^ 22 by norm_num]
+        exact D.le_of_hasLogBound (by scale_split D)
 
 end Budgets
 
