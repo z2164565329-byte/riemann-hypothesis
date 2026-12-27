@@ -321,7 +321,7 @@ lemma twistFactor_mul_firstFactorPairing (i : ChoiceIndex j) (g : G D.E (D.signs
   ((exists_mul_firstFactorPairing_eq j).choose_spec.choose_spec ϑ).2 i g
 
 /-- The values of the first factor `φ″_{ϑ,i}` are integral away from the level of `ϑ`, and, if `Q`
-is empty, their conjugates have squared norm at most `exp (f m b log² b)` (`IsIntegralAndSmall`). -/
+is empty, their conjugates have squared norm at most `exp D.frameHeight` (`IsIntegralAndSmall`). -/
 lemma isIntegralAndSmall_firstFactor (i : ChoiceIndex j) (h : Gf D.E (FirstFactorIndex j)) :
     IsIntegralAndSmall ϑ j h (firstFactor j ϑ i h) :=
   (exists_isIntegralAndSmall_leftSideSeries j).choose_spec.2 i ϑ h
@@ -335,10 +335,10 @@ lemma weylGauge_firstFactor_le_one (i : ChoiceIndex j) (h : Gf D.E (FirstFactorI
 
 /-- Arithmetic of the first factors: for the trivial twist, every conjugate
 `σ ∘ firstFactor j 1 i h` of the values of `φ″_{1,i}` has squared norm (`weylNormSq`) at most
-`exp (D.f * D.m * D.b * D.logB ^ 2)`. -/
+`exp D.frameHeight`. -/
 lemma weylNormSq_firstFactor_le (i : ChoiceIndex j) (h : Gf D.E (FirstFactorIndex j))
     (σ : ℂ ≃+* ℂ) :
-    weylNormSq (σ ∘ firstFactor j 1 i h) ≤ exp (D.f * D.m * D.b * D.logB ^ 2) :=
+    weylNormSq (σ ∘ firstFactor j 1 i h) ≤ exp D.frameHeight :=
   (isIntegralAndSmall_firstFactor j 1 i h).weylNormSq_le rfl σ
 
 /-! ### The gluing map and the slices of lifts -/
@@ -679,7 +679,7 @@ private lemma card_choiceIndex_prod_secondFactorClasses_le :
   -- What is left counts the matrices, the two sets of classes and the selections of rows.
   simp [↓Nat.card_prod, ↓card_eq_nat_card (α := _ × _), Matrix, mul_assoc]
 
-/-- The bound `(M ^ l₁)² · exp b · (n · exp b · G)² ≤ exp (f m b log² b)`. Here `M = D.M` is the
+/-- The bound `(M ^ l₁)² · exp b · (n · exp b · G)² ≤ exp D.frameHeight`. Here `M = D.M` is the
 principal level, `l₁ = DividedSplitting.denominatorExponent` the exponent of `M` in the denominator
 for the splitting `V_j = V″ ⊕ V°`, `exp b` bounds the numbers of classes of `U(V_j)` and `U(V″)`,
 `n` the number of pairs of a choice and a class of `U(V°)`, `G = D.chosenGroupOrder` the bound on
@@ -688,7 +688,7 @@ lifts and `b = D.b` the weight at the `b`-places, with `log b = D.logB`. -/
 lemma M_pow_denominatorExponent_sq_mul_le_exp :
     (D.M ^ (splittingV j 1).denominatorExponent) ^ 2 * (exp D.b *
       (card (ChoiceIndex j × D.SecondFactorClasses) * (exp D.b * D.chosenGroupOrder)) ^ 2) ≤
-      exp (D.f * D.m * D.b * D.logB ^ 2) := by
+      exp D.frameHeight := by
   have hM : (1 : ℝ) ≤ D.M := mod_cast NeZero.one_le
   have h_aut : 0 < D.chosenGroupOrder := NeZero.pos _
   -- The logarithms of the bounds on the number of matrices and of selections of rows.
@@ -699,7 +699,12 @@ lemma M_pow_denominatorExponent_sq_mul_le_exp :
     grw [log_le_self (Nat.cast_nonneg _), reducedHalfGap, Nat.sub_le]
   have h_size : 2 * ((denominatorExponentBound (D := D) : ℝ) * log D.M) + (D.b + 2 * (a + (D.b +
       card D.Φ * (D.halfGap * ((2 * D.m : ℕ) * (card D.FlatIndex : ℝ)))) + D.b +
-      (D.b + log D.chosenGroupOrder))) ≤ D.f * D.m * D.b * D.logB ^ 2 := by
+      (D.b + log D.chosenGroupOrder))) ≤ D.frameHeight := by
+    -- The same factor f occurs on both sides. Keep its exact logarithm.
+    have hf : (1 : ℝ) ≤ D.f := by exact_mod_cast (NeZero.one_le : 1 ≤ D.f)
+    have hf₀ := Real.log_nonneg hf
+    have : D.HasLogUpper D.f (Real.log D.f) := D.hasLogBound_log (zero_lt_one.trans_le hf)
+    have : D.HasLogLower D.f (Real.log D.f) := D.hasLogBound_log (zero_lt_one.trans_le hf)
     simpa [ha, denominatorExponentBound, D.t_eq_five_mul_r, card_firstFactorIndex j, add_assoc]
       using D.le_of_hasLogBound (by scale_grind D)
   grw [denominatorExponent_splittingV_one_le, card_choiceIndex_prod_secondFactorClasses_le,
@@ -714,7 +719,7 @@ lemma M_pow_denominatorExponent_sq_mul_le_exp :
 (`productForm`) supported on the class of `(h, c.out)` times the matrix of `glueLattice j 1 i`, made
 from the product of the vectors `firstFactor j 1 i h` and `ζ p`. Let `σ` be a field automorphism of
 `ℂ`. The squared norm (`weylNormSq`) of the value of this form at `g`, moved by `σ`, is at most
-`A² exp (f m b log² b) ‖ζ‖_σ²`. Here `‖ζ‖_σ² = formTupleNormSq σ ζ`, `A = D.chosenGroupOrder` bounds
+`A² exp D.frameHeight ‖ζ‖_σ²`. Here `‖ζ‖_σ² = formTupleNormSq σ ζ`, `A = D.chosenGroupOrder` bounds
 the orders of the stabilisers, `f` is the number of infinite places, `m` the number of lifts and `b`
 the weight `exp D.logB`. -/
 lemma weylNormSq_evalForm_productForm_le (ζ : FormTuples j) (σ : ℂ ≃+* ℂ)
@@ -722,7 +727,7 @@ lemma weylNormSq_evalForm_productForm_le (ζ : FormTuples j) (σ : ℂ ≃+* ℂ
     (g : Gf D.E (D.RowIndex ⊕ Fin D.t)) :
     weylNormSq (σ ∘ evalForm g ((splittingV j 1).productForm (glueLattice j 1 p.1) (h, p.2.out)
         (firstFactor j 1 p.1 h) (ζ p))) ≤
-      D.chosenGroupOrder ^ 2 * (exp (D.f * D.m * D.b * D.logB ^ 2) * formTupleNormSq σ ζ) := by
+      D.chosenGroupOrder ^ 2 * (exp D.frameHeight * formTupleNormSq σ ζ) := by
   obtain ⟨h_plus, h_minus⟩ := (splittingV j 1).hasColumnsBelow
   let V := splittingV j 1
   let x : Gf D.E (D.RowIndex ⊕ Fin D.t) := U.block V.ε (h, p.2.out) * (glueLattice j 1 p.1).point
@@ -733,7 +738,7 @@ lemma weylNormSq_evalForm_productForm_le (ζ : FormTuples j) (σ : ℂ ≃+* ℂ
   have h_map : σ ∘ cartanProduct V.ε 1 (firstFactor j 1 p.1 h) (ζ p) =
       cartanProduct V.ε 1 (σ ∘ firstFactor j 1 p.1 h) (σ ∘ ζ p) :=
     map_cartanProduct h_plus h_minus V.ε (firstFactor j 1 p.1 h) (ζ p) σ.toRingHom
-  have h_first : weylNormSq (σ ∘ firstFactor j 1 p.1 h) ≤ exp (D.f * D.m * D.b * D.logB ^ 2) :=
+  have h_first : weylNormSq (σ ∘ firstFactor j 1 p.1 h) ≤ exp D.frameHeight :=
     weylNormSq_firstFactor_le j p.1 h σ
   have h_second : weylNormSq (σ ∘ ζ p) ≤ formTupleNormSq σ ζ :=
     single_le_sum (fun q _ ↦ weylNormSq_nonneg (σ ∘ ζ q)) (mem_univ p)
@@ -758,16 +763,16 @@ lemma piM_sq_mem_placeAt_descentPair_one
 
 /-- Norm bound for the gluing map at the trivial twist: for a tuple `ζ` of forms on `V°` and an
 automorphism `σ` of `ℂ`, the squared norm `normSqAt σ` of the form `glue j 1 ζ` on `V_j` is at most
-`exp (2 f m b log² b)` times `‖ζ‖_σ²` (`formTupleNormSq`). Here `f` is the number of infinite
+`exp (2 D.frameHeight)` times `‖ζ‖_σ²` (`formTupleNormSq`). Here `f` is the number of infinite
 places, `m` the number of lifts and `b` the weight `exp D.logB`. -/
 lemma normSqAt_glue_le (ζ : FormTuples j) (σ : ℂ ≃+* ℂ) :
     (glue j (1 : D.Twist) ζ).normSqAt σ ≤
-      exp (2 * (D.f * D.m * D.b * D.logB ^ 2)) * formTupleNormSq σ ζ := by
+      exp (2 * D.frameHeight) * formTupleNormSq σ ζ := by
   -- Each value of each term of `glue ζ` has norm at most `√(chosenGroupOrder ^ 2 * S)`. The norm of
   -- a sum is at most its number of terms times this; `M_pow_denominatorExponent_sq_mul_le_exp`
   -- collects these numbers and `M ^ l₁`.
   rw [two_mul, exp_add, mul_assoc]
-  set S : ℝ := exp (D.f * D.m * D.b * D.logB ^ 2) * formTupleNormSq σ ζ
+  set S : ℝ := exp D.frameHeight * formTupleNormSq σ ζ
   have hS : 0 ≤ S := by simp [S, formTupleNormSq, exp_pos, Finset.sum_nonneg]
   let v (g : Gf D.E (D.RowIndex ⊕ Fin D.t)) := ∑ p : ChoiceIndex j × D.SecondFactorClasses,
     stdClassSum (gluingLevel j 1 p.1.1) fun h ↦ evalForm g ((splittingV j 1).productForm
@@ -793,7 +798,7 @@ lemma normSqAt_glue_le (ζ : FormTuples j) (σ : ℂ ≃+* ℂ) :
         grw [classSum_le_card_mul_sq h_value, h_classes]
     _ = c * (exp D.b * (N * (exp D.b * D.chosenGroupOrder)) ^ 2) * S := by
         simp (disch := positivity) [mul_pow, sq_sqrt, mul_assoc]
-    _ ≤ exp (D.f * D.m * D.b * D.logB ^ 2) * S := by
+    _ ≤ exp D.frameHeight * S := by
         grw [M_pow_denominatorExponent_sq_mul_le_exp j]
 
 /-! ### Periods of false lifts -/

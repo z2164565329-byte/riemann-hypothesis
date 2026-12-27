@@ -181,11 +181,16 @@ lemma card_residueRing_untwistedModulus_le :
   Modulus.card_residueRing_le (D.ideal_untwistedModulus_eq_span.ge
     (by simp [← piM_mul_star, Ideal.mem_span_singleton])) (NeZero.pos _)
 
+/-- A common logarithmic height bound for the first factors and the gluing maps.
+The number of determinants is linear in the number of places. Multiplying by
+the degree per determinant and `log M` costs at most a constant times `m log b`. -/
+abbrev frameHeight (D : Data P) : ℝ := Real.exp 160 * D.f * D.m * D.b * D.logB
+
 /-- Let `q ≤ card D.Φ * (D.natB + D.offWeight + D.gap + D.m * D.gap)` bound the number of
 determinants, `n ≤ (10 m + 1) q` be a degree with `n ≤ D.M`
 and `0 < H ≤ (n ^ n) ^ 3` a denominator. Then the constant `chosenGroupOrder ^ 2`, the two class
 numbers, three kernel bounds `exp x₁`, the order of GL_{3m} over the residue ring and the bound on
-`H` times the coordinates give at most exp(f m b log² b) after squaring. Here f = `D.f` is the
+`H` times the coordinates give at most exp(D.frameHeight) after squaring. Here f = `D.f` is the
 number of infinite places, b = `D.b` and `D.natB` the weight at the b-places, log b = `D.logB`,
 `D.offWeight` the weight at the other places, `D.gap` = 2 r⁸ the gap, x₁ = `D.x₁` the second cut-off
 and `D.chosenGroupOrder` a common multiple of the orders of the stabilisers. -/
@@ -199,18 +204,23 @@ lemma firstFactorSize_sq_le_exp {q n : ℕ} {H : ℤ}
             (rexp D.x₁ * rexp D.x₁ *
               (rexp D.x₁ * Fintype.card (GL D.CarrierIndex (D.untwistedModulus 2).ResidueRing) *
                 √((H : ℝ) ^ 2 * (D.M ^ 9) ^ ((12 * D.m + 1) * q)))))) ^ 2 ≤
-      rexp (D.f * D.m * D.b * D.logB ^ 2) := by
+      rexp D.frameHeight := by
   -- With M = `D.M` and R the residue ring of `D.untwistedModulus 2`: both class numbers are at
   -- most exp(x³⁰), H ≤ n³ⁿ ≤ M³ⁿ, |GL(R)| ≤ |R|^{(3m)²}, and |R| ≤ (M²)^{2e} with
   -- e = `Core.numInfPlaces D.E`. The logarithm of the product is then the left side of `h_scale`,
-  -- and with n ≤ (10 m + 1) q the scale inequalities of the data put it below f m b log² b.
+  -- and with n ≤ (10 m + 1) q the scale inequalities of the data put it below D.frameHeight.
   have h_scale :
       4 * log D.chosenGroupOrder +
         2 * (D.x ^ 30 + (D.x ^ 30 + (D.x₁ + D.x₁ +
           (D.x₁ + 2 * (2 * Core.numInfPlaces D.E) * (2 * D.m + D.m) ^ 2 * log D.M +
             (n * 3 * 2 * log D.M / 2 + 9 * ((12 * D.m + 1) * q) * log D.M / 2))))) ≤
-      D.f * D.m * D.b * D.logB ^ 2 := by
+      D.frameHeight := by
     grw [hn, hq]
+    -- The same factor f occurs on both sides. Keep its exact logarithm.
+    have hf : (1 : ℝ) ≤ D.f := by exact_mod_cast (NeZero.one_le : 1 ≤ D.f)
+    have hf₀ := Real.log_nonneg hf
+    have : D.HasLogUpper D.f (Real.log D.f) := D.hasLogBound_log (zero_lt_one.trans_le hf)
+    have : D.HasLogLower D.f (Real.log D.f) := D.hasLogBound_log (zero_lt_one.trans_le hf)
     exact D.le_of_hasLogBound (by scale_grind D)
   have h_carrier : card D.CarrierIndex ≤ D.n D.m := by simpa using D.nat_le_of_hasLogBound
   have h_fin : card (Fin D.m) ≤ D.n D.m := by simpa using D.nat_le_of_hasLogBound
@@ -528,7 +538,7 @@ M = `D.M`, and `0 < H ≤ (n ^ n) ^ 3`. Let every vector `F w v` have `φ`-conju
 exp(3 x₁) |GL_{3m}(O_E/ϖ²)| √(H² M^{9 (12 m + 1) q}), where x₁ = `D.x₁` is a size parameter of the
 data and ϖ² = `D.untwistedModulus 2` is the square of the product of the chosen places. Then the
 double class sum of `F`, multiplied by the square of `D.chosenGroupOrder` (a common multiple of the
-orders of the stabilisers), has `φ`-conjugate of squared norm at most exp(f m b log² b), for the
+orders of the stabilisers), has `φ`-conjugate of squared norm at most exp(D.frameHeight), for the
 number f = `D.f` of infinite places, the weight b = `D.b` and log b = `D.logB`. -/
 lemma weylNormSq_stdClassSum_stdClassSum_le {q n : ℕ} {H : ℤ}
     (hq : q ≤ Fintype.card D.Φ * (D.natB + D.offWeight + D.gap + D.m * D.gap))
@@ -543,7 +553,7 @@ lemma weylNormSq_stdClassSum_stdClassSum_le {q n : ℕ} {H : ℤ}
     weylNormSq (φ ∘ ((D.chosenGroupOrder ^ 2 : ℂ) •
         stdClassSum (stdLevel D.E D.CarrierIndex) fun w : Gf D.E D.CarrierIndex ↦
           stdClassSum (stdLevel D.E (Fin D.m)) (F w))) ≤
-      rexp (D.f * D.m * D.b * D.logB ^ 2) := by
+      rexp D.frameHeight := by
   -- Each class sum multiplies the bound by its class number; the rest is numerical.
   have h_sum : √(weylNormSq (φ ∘ stdClassSum (stdLevel D.E D.CarrierIndex)
         fun w : Gf D.E D.CarrierIndex ↦ stdClassSum (stdLevel D.E (Fin D.m)) (F w))) ≤
@@ -559,16 +569,16 @@ lemma weylNormSq_stdClassSum_stdClassSum_le {q n : ℕ} {H : ℤ}
 variable (ϑ) in
 /-- The vector `y` of weight `(untwistedDescentPair j).colsPlus` is integral at `h` away from the
 norm `ϑ.normQ` of Q (the product of the norms of the places in `ϑ.Q`), and has small conjugates if
-`ϑ.Q` is empty: the bound is exp(f m b log² b), for the number f = `D.f` of infinite places, the
+`ϑ.Q` is empty: the bound is exp(D.frameHeight), for the number f = `D.f` of infinite places, the
 weight b = `D.b` and log b = `D.logB`. -/
 structure IsIntegralAndSmall (h : Gf D.E (FirstFactorIndex j))
     (y : WeylIndex (FirstFactorIndex j) (untwistedDescentPair j).colsPlus → ℂ) : Prop where
   /-- `y` is `p`-integral at `h` for every prime `p` that does not divide `ϑ.normQ`. -/
   weylGauge_le_one (p : ℕ) [Fact p.Prime] [PadicPlace p] (hp : p.Coprime ϑ.normQ) :
     weylGauge (untwistedDescentPair j).colsPlus 0 h y ≤ 1
-  /-- If `ϑ.Q` is empty, all conjugates of `y` have squared norm at most exp(f m b log² b). -/
+  /-- If `ϑ.Q` is empty, all conjugates of `y` have squared norm at most exp(D.frameHeight). -/
   weylNormSq_le (hQ : ϑ.Q = ∅) (φ : ℂ ≃+* ℂ) :
-    weylNormSq (φ ∘ y) ≤ Real.exp (D.f * D.m * D.b * D.logB ^ 2)
+    weylNormSq (φ ∘ y) ≤ Real.exp D.frameHeight
 
 variable {j} in
 /-- Let `ϑ` be a tame character and χ′ = χ^j ϑ, where χ = `D.chiM` is the fixed character of U(1)(𝔸)
@@ -705,7 +715,7 @@ lemma exists_star_leftSideSeries_eq_classSum :
 (c · Υ) is integral and small in the sense of `New.Data.IsIntegralAndSmall`: for every prime p that
 does not divide `ϑ.normQ`, the product of the norms of the places in `ϑ.Q`, the coordinates of
 h⁻¹ · ιₚ(y) are `p`-integral (`New.weylGauge` ≤ 1), and if `ϑ.Q = ∅`, every conjugate φ ∘ y,
-φ ∈ Aut(ℂ), has squared norm at most exp(f m b log² b), with the number f = `D.f` of infinite
+φ ∈ Aut(ℂ), has squared norm at most exp(D.frameHeight), with the number f = `D.f` of infinite
 places, m = `D.m`, the weight b = `D.b` and log b = `D.logB`. -/
 lemma exists_isIntegralAndSmall_leftSideSeries :
     ∃ c ≠ (0 : ℂ), ∀ (i : ChoiceIndex j) (ϑ : D.TameChar) (h : Gf D.E (FirstFactorIndex j)),
