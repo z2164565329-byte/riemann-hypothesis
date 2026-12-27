@@ -28,6 +28,12 @@ CHECKS = (
     "Mills.isLeast_constant",
     "Mills.mills",
     "Mills.first_30_places",
+    "TauCeti.eventually_eq_or_exp_neg_lt_abs_sub_int",
+    "TauCeti.eventually_exp_neg_lt_abs_sub_round",
+    "Mills.term_lt_power",
+    "Mills.eventually_error_le",
+    "Mills.irrational_pow",
+    "Mills.mills_irrational",
 )
 
 
@@ -40,7 +46,8 @@ def main():
     env = dict(os.environ, LEAN_PATH=os.pathsep.join([str(BUILD), *paths]))
     lean = ["lean", "--tstack=400000", "-j1", "-DautoImplicit=false",
             "-DrelaxedAutoImplicit=false"]
-    for name in ("PrimeWindow", "ConsecutivePowers", "CubePrimes", "Mills", "MillsDigits"):
+    for name in ("PrimeWindow", "ConsecutivePowers", "CubePrimes", "Mills", "MillsDigits",
+                 "PrimeProducts", "MahlerPowers", "MillsIrrational"):
         print(f"Compiling {name}.lean", flush=True)
         subprocess.run([*lean, "-o", BUILD / (name + ".olean"), name + ".lean"],
                        env=env, cwd=ROOT, check=True)

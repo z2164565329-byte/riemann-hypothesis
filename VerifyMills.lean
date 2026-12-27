@@ -1,5 +1,6 @@
 /- Inspect dependencies including the community proof supplied by Main. -/
 import MillsDigits
+import MillsIrrational
 
 #print axioms riemannHypothesis
 #print axioms dudek
@@ -16,3 +17,9 @@ import MillsDigits
 #print axioms Mills.isLeast_constant
 #print axioms Mills.mills
 #print axioms Mills.first_30_places
+#print axioms TauCeti.eventually_eq_or_exp_neg_lt_abs_sub_int
+#print axioms TauCeti.eventually_exp_neg_lt_abs_sub_round
+#print axioms Mills.term_lt_power
+#print axioms Mills.eventually_error_le
+#print axioms Mills.irrational_pow
+#print axioms Mills.mills_irrational

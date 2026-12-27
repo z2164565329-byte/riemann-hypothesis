@@ -1,6 +1,8 @@
-# 一个常数，无穷多个素数
+# 米尔斯常数的每个正整数次幂都是无理数
 
-**1.306377883863080690468614492602…** 是米尔斯常数。我们用 Lean 4 从社区已有的黎曼猜想证明出发，验证了它的[小数点后 30 位](MillsDigits.lean#L81-L84)。
+**1.306377883863080690468614492602…** 这个数的平方、立方、第一亿次方，都不可能写成两个整数之比。我们用 Lean 4 从社区已有的黎曼猜想证明出发，证明了[它的所有正整数次幂都是无理数](MillsIrrational.lean#L167-L184)，并验证了它的[小数点后 30 位](MillsDigits.lean#L81-L84)。
+
+## 为什么这串数字跟素数有关？
 
 取一个固定的实数 $A>1$，把它分别乘方到 $3,9,27,81,\ldots$ 次，每次只保留整数部分。能让结果**每一次都是素数**吗？
 
@@ -30,7 +32,15 @@ $$
 
 为什么算五项就能确定一个无限序列的常数？关键在于**任意两个相邻正整数的立方之间都有素数**，从而每次选中的素数都给 $A$ 留下一个更小的可行区间。即使一直做下去，也能找到一个数同时满足全部条件。
 
-这是经典数学结果的形式化。作者 [z2164565329-byte](https://github.com/z2164565329-byte) 与 OpenAI Codex 在个人分支上完成了从素数间隔到最小常数的推导，使用了社区已有的黎曼猜想证明。下面是证明范围和复核方法。
+## 怎么排除所有分数？
+
+无理数的平方也可能是整数，比如 $(\sqrt{2})^2=2$。这次证明排除了米尔斯常数出现这种情况的可能。事实上，把 3 换成任意整数 $k\ge 3$ 也成立。
+
+1. 素数间隔的上界告诉我们，$A_k^{k^n}$ 越来越靠近它左边的素数，而且距离随 $k^n$ 指数级缩小。严格嵌套的区间保证这个距离永远大于零。
+2. 假如 $A_k^m$ 是分数，把指数写成 $mt+j$，那么 $A_k^{mt+j}=A_k^j(A_k^m)^t$。余数 $j$ 只有 $m$ 种可能，每种情形都对应一个固定的代数系数。
+3. 我们从里杜定理推出了一个[带代数系数的马勒定理](MahlerPowers.lean#L177-L202)。它说这样的数列在指数足够大以后，若如此接近一个整数，就只能与它相等。这和第一步的严格不等式矛盾。
+
+这是已有数学结果的形式化。作者 [z2164565329-byte](https://github.com/z2164565329-byte) 与 OpenAI Codex 在个人分支上完成了从素数间隔到最小常数、再到所有正整数次幂无理的推导，使用了社区已有的黎曼猜想证明。下面是证明范围和复核方法。
 
 ## From prime gaps to the least Mills constant
 
@@ -71,6 +81,20 @@ $m^{243}\le p_4D^{243}$ and $(p_4+1)D^{243}\le(m+1)^{243}$ by kernel reduction.
 Taking positive roots proves $m\le D A_3<m+1$ without a floating-point approximation.
 The digits were known previously. The calculation certifies them inside Lean.
 
+### Irrationality of all positive integer powers
+
+[The main theorem](MillsIrrational.lean#L167-L184) is
+$\forall k\ge3,\ \forall m\ge1,\ A_k^m\notin\mathbb Q$ for integer $k,m$.
+
+* Write $N=k^{n+1}$ and $y=A_k^N$. Applying the square-root gap estimate at $p_n^k$
+  gives $(y-p_n)\sqrt y\le 2(k\log y+1)$. Hence, eventually,
+  $0<y-p_n\le\exp(-N\log(A_k)/4)$.
+* Suppose $A_k^m=p/q$ in lowest terms. For $N=mt+j$ the coefficient $A_k^j$ is algebraic.
+  For each of the finitely many residues $j$, [Ridout's theorem applied to the reduced
+  fraction](MahlerPowers.lean#L177-L202) $p_nq^t/p^t$ gives eventual exactness for any
+  exponentially close integer approximation. This contradicts strict positivity.
+  The proof allows $q=1$ and uses no classification of Pisot numbers.
+
 ### Reproduce
 
 Use Git, Python 3 and the Lean toolchain pinned by this fork. From the repository root,
@@ -81,19 +105,23 @@ git init ../TauCeti-source
 git -C ../TauCeti-source fetch --depth=1 https://github.com/TauCetiProject/TauCeti.git 0866f4ca4376c22740f60d03a65c2e3929b4d4f4
 git -C ../TauCeti-source checkout --detach FETCH_HEAD
 lake exe cache get
-lake build Main $(python3 -c 'import json; print(" ".join(json.load(open("cramer-deps.json"))["dependencies"]))')
+lake build Main TauCeti.NumberTheory.DiophantineApproximation.Roth.Ridout $(python3 -c 'import json; print(" ".join(json.load(open("cramer-deps.json"))["dependencies"]))')
 lake env python3 build_mills.py ../TauCeti-source
 ```
 
 [The script](build_mills.py) calls the [pinned Cramér build](VERIFY-CRAMER.md#reproduce)
-and compiles `PrimeWindow`, `ConsecutivePowers`, `CubePrimes`, `Mills` and `MillsDigits`.
-[VerifyMills.lean](VerifyMills.lean) checks 15 named results, including
-`riemannHypothesis`, `Mills.isLeast_constant` and `Mills.first_30_places`. The script requires precisely
+and compiles `PrimeWindow`, `ConsecutivePowers`, `CubePrimes`, `Mills`, `MillsDigits`,
+`PrimeProducts`, `MahlerPowers` and `MillsIrrational`.
+[VerifyMills.lean](VerifyMills.lean) checks 21 named results, including
+`riemannHypothesis`, `Mills.isLeast_constant`, `Mills.first_30_places` and `Mills.irrational_pow`. The script requires precisely
 `propext`, `Classical.choice` and `Quot.sound` for every check.
 The final results take no RH hypothesis.
 
 ### Sources and credit
 
+* K. Saito, [Mills’ constant is irrational](https://arxiv.org/abs/2404.19461v2), Theorems 1.1 and 1.2 and §2.
+  Saito proves stronger results. This development proves irrationality of the powers and makes no claim of transcendence.
+* K. Mahler, *On the fractional parts of the powers of a rational number II*, Mathematika 4 (1957), 122–124.
 * W. H. Mills, [A prime-representing function](https://cir.nii.ac.jp/crid/1360013173046004480), 1947.
 * C. K. Caldwell and Y. Cheng, [Determining Mills' constant and a note on Honaker's problem](https://cs.uwaterloo.ca/journals/JIS/VOL8/Caldwell/caldwell78.pdf), 2005.
   The least-prime recursion under RH is classical.
