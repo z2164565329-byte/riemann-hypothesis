@@ -530,8 +530,9 @@ private lemma log_norm_map_integralAlgebraicPart_div_le {j : ℕ} {p q : D.Criti
 of the target and `t = 5 r`. Take the squared norm `‖φ‖²` of the untwisted lift of `ν` to `U(2 z)`
 as a constant family, indexed by the primes `l` with an isomorphism `ℂ ≃ ℚ̄_l`. Then it has height
 (`TauCeti.PrimePadicIso.HeightLe`) at most `denominatorBudget - ∑ τ, jetSize (κ τ)`. Here
-`denominatorBudget = f a log² b / (m k)`, with `f` the number of infinite places `τ`, `b = D.b` the
-weight scale, `a = x b` for the length `x` of the prime sum and `k = r + 1 - m`; further
+`denominatorBudget = exp(256) f a log b / (m k)`. The field has `f` infinite places `τ`,
+`b = D.b` is the weight scale, `a = x b` for the length `x` of the prime sum and `k = r + 1 - m`.
+Also
 `κ τ = D.weight τ`, and `jetSize i = log i! + i log (M / Ω)` is the size of a derivative of order
 `i`, with `M = D.M` and `Ω = P.bigOmega D.towerExp`. -/
 lemma heightLe_norm_trivialLift_sq {j : ℕ} {p : D.CriticalPair} (hp : p.IsMainPair j) :
