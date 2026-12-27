@@ -155,9 +155,9 @@ structure IsComparisonOperator (j : D.LiftIndex)
   of the norms of the places in the set `Q` of `ϑ`. -/
   mem_integralForms (ϑ : D.Twist) (l : ℕ) [Fact l.Prime] (ι : PadicPlace l)
     (hl : l.Coprime ϑ.normQ) : ∀ φ ∈ integralForms ι, U ϑ φ ∈ integralForms ι
-  /-- `U_1` multiplies norms at every `σ` by at most `exp (3 f m b log² b)`. -/
+  /-- `U_1` multiplies norms at every `σ` by at most `exp (3 D.frameHeight)`. -/
   normSqAt_le (φ : (D.descentPair (1 : D.Twist) j).FormV) (σ : ℂ ≃+* ℂ) :
-    (U 1 φ).normSqAt σ ≤ exp (3 * (D.f * D.m * D.b * D.logB ^ 2)) ^ 2 * φ.normSqAt σ
+    (U 1 φ).normSqAt σ ≤ exp (3 * D.frameHeight) ^ 2 * φ.normSqAt σ
 
 /-- The operator `U_ϑ = n_Aut hk² glue_ϑ glue_ϑ*` on the forms on `V_j`. Here `glue_ϑ = glue j ϑ`
 is the linear map that builds a form on `V_j` from a tuple of forms on `V°`,
@@ -425,7 +425,7 @@ lemma comparisonOp_mem_integralForms {j : D.LiftIndex} {ϑ : D.Twist} {l : ℕ} 
 
 /-- A tuple of forms on the definite space `V°` has one value for each pair of an index in
 `ChoiceIndex j` and a class in `D.SecondFactorClasses`. The number of these pairs, times the square
-of `#(TightFrameIndex j) n_Aut hk²`, is at most `exp (2 f m b log² b)`. Here `TightFrameIndex j` is
+of `#(TightFrameIndex j) n_Aut hk²`, is at most `exp (2 D.frameHeight)`. Here `TightFrameIndex j` is
 the set of such pairs together with a filling with increasing columns of the Young diagrams `μ⁻`
 that give the weight of the forms on `V°`, `hk = hookNumberMinus j` is the hook number of `μ⁻` and
 `n_Aut = D.chosenGroupOrder` is a multiple of the orders of all stabilisers; `f = D.f` is the number
@@ -434,8 +434,8 @@ the weight at the infinite places in `D.bPlaces`. -/
 lemma card_prod_mul_card_tightFrameIndex_mul_sq_le (j : D.LiftIndex) :
     Fintype.card (ChoiceIndex j × D.SecondFactorClasses) *
         (Fintype.card (TightFrameIndex j) * (D.chosenGroupOrder * hookNumberMinus j ^ 2) : ℝ) ^ 2 ≤
-      exp (2 * (D.f * D.m * D.b * D.logB ^ 2)) := by
-  set A : ℝ := D.f * D.m * D.b * D.logB ^ 2 with hA
+      exp (2 * D.frameHeight) := by
+  set A : ℝ := D.frameHeight with hA
   set N : ℝ := Nat.cast (Fintype.card (ChoiceIndex j × D.SecondFactorClasses))
   have h_aut : (1 : ℝ) ≤ D.chosenGroupOrder := mod_cast NeZero.one_le
   have h_hook : (0 : ℝ) < hookNumberMinus j := Int.cast_pos.2 hookNumber_pos
@@ -490,7 +490,7 @@ private lemma sqrt_weylNormSq_sum_smul_apply_le {j : D.LiftIndex} (σ : ℂ ≃+
 most `(hookNumberMinus j) ^ 2`, the linear combination
 `∑ a, (D.chosenGroupOrder • inner ℂ (glue j 1 (f a)) φ) • f a` has `formTupleNormSq` at `σ` bounded
 by the number of components times
-`(card (TightFrameIndex j) * n_Aut * hk²)² * exp (2 A) * φ.normSqAt σ`. -/
+`(card (TightFrameIndex j) * n_Aut * hk²)² * exp (2 D.frameHeight) * φ.normSqAt σ`. -/
 private lemma formTupleNormSq_sum_inner_glue_smul_le (j : D.LiftIndex)
     (φ : (D.descentPair (1 : D.Twist) j).FormV) (σ : ℂ ≃+* ℂ)
     {f : TightFrameIndex j → FormTuples j}
@@ -501,8 +501,8 @@ private lemma formTupleNormSq_sum_inner_glue_smul_le (j : D.LiftIndex)
       Fintype.card (ChoiceIndex j × D.SecondFactorClasses) *
         (Fintype.card (TightFrameIndex j) *
           (D.chosenGroupOrder * (hookNumberMinus j : ℝ) ^ 2)) ^ 2 *
-        (exp (2 * (D.f * D.m * D.b * D.logB ^ 2)) * φ.normSqAt σ) := by
-  set A : ℝ := D.f * D.m * D.b * D.logB ^ 2
+        (exp (2 * D.frameHeight) * φ.normSqAt σ) := by
+  set A : ℝ := D.frameHeight
   let hk : ℝ := hookNumberMinus j
   let c (a : TightFrameIndex j) : ℂ := D.chosenGroupOrder • inner ℂ (glue j 1 (f a)) φ
   let S : ℝ := exp (2 * A) * φ.normSqAt σ
@@ -529,16 +529,16 @@ private lemma formTupleNormSq_sum_inner_glue_smul_le (j : D.LiftIndex)
 /-- Let `φ` be a form on `V_j`, the target of the `j`-th lift at the trivial twist `1`, and
 `φ.normSqAt σ` the weighted sum over classes of the squared norms of its values after applying an
 automorphism `σ` of `ℂ`. The operator `U_1 = comparisonOp j 1`, a multiple of the gluing map
-`glue j 1` after its adjoint, multiplies this number by at most `exp (6 f m b log² b)`. Here
+`glue j 1` after its adjoint, multiplies this number by at most `exp (6 D.frameHeight)`. Here
 `f = D.f` is the number of infinite places, `m = D.m` the number of lifts and `b = D.b` the weight
 parameter, with `log b = D.logB`. -/
 lemma normSqAt_comparisonOp_le (j : D.LiftIndex) (φ : (D.descentPair (1 : D.Twist) j).FormV)
     (σ : ℂ ≃+* ℂ) :
     (comparisonOp j 1 φ).normSqAt σ ≤
-      exp (3 * (D.f * D.m * D.b * D.logB ^ 2)) ^ 2 * φ.normSqAt σ := by
+      exp (3 * D.frameHeight) ^ 2 * φ.normSqAt σ := by
   -- `U_1 φ` is glued from the tuple `∑ c a • f a` with `c a = n_Aut ⟨glue (f a), φ⟩`.
   -- Cauchy–Schwarz bounds `σ (c a)`, and there are few terms.
-  set A : ℝ := D.f * D.m * D.b * D.logB ^ 2
+  set A : ℝ := D.frameHeight
   obtain ⟨f, h_frame, h_norm⟩ : ∃ f : TightFrameIndex j → FormTuples j,
       (∀ ζ : FormTuples j,
         ∑ a : TightFrameIndex j, inner ℂ (f a) ζ • f a = (hookNumberMinus j : ℂ) ^ 2 • ζ) ∧
@@ -566,7 +566,7 @@ the theta lift `Θ_ϑ = D.goodLift ϑ j` and the nonzero ratio
 `U_ϑ` takes lifts to forms orthogonal to the false lifts, which are the forms orthogonal to the
 lifts with the same idempotent and Hecke conditions at a split place. `U_ϑ` keeps integrality above
 the primes that do not divide `ϑ.normQ`, and `U_1` multiplies norms by at most
-`exp (3 f m b log² b)`, with `f = D.f`, `m = D.m` and `b = D.b`. -/
+`exp (3 D.frameHeight)`, with `f = D.f`, `m = D.m` and `b = D.b`. -/
 theorem isComparisonOperator_comparisonOp (j : D.LiftIndex) :
     IsComparisonOperator j (comparisonOp j) where
   exists_inner_eq := by
@@ -717,12 +717,12 @@ lemma IsComparisonOperator.norm_padic_det_liftCompression_le (ϑ : D.Twist) (ι 
 /-- Let `U` be a comparison operator on the forms on `V_j`, the target of the `j`-th lift, and
 `pr U_1 = liftCompression U 1` its compression to the range of the untwisted lift. The image of
 `det (pr U_1)` under every ring automorphism `σ` of `ℂ` has modulus at most
-`exp (3 d f m b log² b)`. Here `d` is the dimension of the good forms on `W_j = D.spaceW j`,
+`exp (3 d D.frameHeight)`. Here `d` is the dimension of the good forms on `W_j = D.spaceW j`,
 `f = D.f` the number of infinite places, `m = D.m` the number of lifts in the chain and `b = D.b`,
 with `log b = D.logB`, the weight at the infinite places in `D.bPlaces`. -/
 lemma IsComparisonOperator.norm_map_det_liftCompression_le (σ : ℂ ≃+* ℂ) :
     ‖σ (liftCompression U 1).det‖ ≤
-      exp (finrank ℂ (D.goodForms (D.spaceW j)) * (3 * (D.f * D.m * D.b * D.logB ^ 2))) := by
+      exp (finrank ℂ (D.goodForms (D.spaceW j)) * (3 * D.frameHeight)) := by
   rw [exp_natCast_mul, ← finrank_range_goodLift j 1]
   refine norm_map_det_le_pow σ.toRingHom _ fun α z hz ↦ ?_
   have hz_pos : 0 < normSqAt z.val σ := normSqAt_pos (Subtype.coe_ne_coe.2 hz.2) σ
@@ -733,7 +733,7 @@ lemma IsComparisonOperator.norm_map_det_liftCompression_le (σ : ℂ ≃+* ℂ) 
   have h_eigen : (D.goodLift (1 : D.Twist) j).range.starProjection (U 1 z) = α • z.val :=
     congrArg Subtype.val hz.apply_eq_smul
   rw [h_eigen, normSqAt_smul] at h_proj
-  have h_sq : ‖σ α‖ ^ 2 ≤ exp (3 * (D.f * D.m * D.b * D.logB ^ 2)) ^ 2 :=
+  have h_sq : ‖σ α‖ ^ 2 ≤ exp (3 * D.frameHeight) ^ 2 :=
     le_of_mul_le_mul_right (h_proj.trans (hU.normSqAt_le z σ)) hz_pos
   exact le_of_sq_le_sq h_sq (exp_pos _).le
 
@@ -770,15 +770,10 @@ private lemma liftDeterminant_one_div_eq {j : D.LiftIndex} {C : ℂ} {d : ℕ} (
   rw [eq_div_of_mul_eq (hΔ_ne _) h_twist, eq_div_of_mul_eq (hΔ_ne _) h_trivial, inv_pow]
   field [hΔ_ne, pow_ne_zero d hρ, hC]
 
-/-- The archimedean height scale `f * m * b * (log b) ^ 2` appearing in the bound on conjugates of
-`det (liftCompression (comparisonOp j) 1)`. -/
-private noncomputable abbrev archimedeanHeightUnit (D : Data P) : ℝ :=
-  D.f * D.m * D.b * D.logB ^ 2
-
 /-- For a regular family `θ` with denominator bound `β` at lift index `j`, if
 `Δ 1 = (liftCompression (comparisonOp j) 1).det ≠ 0`, then the determinant ratio
 `ι ↦ Δ ((θ ι).powTwist j) / Δ 1` has height at most
-`d * (3 * D.archimedeanHeightUnit) + d * (D.r * D.denominatorBudget)`, where
+`d * (3 * D.frameHeight) + d * (D.r * D.denominatorBudget)`, where
 `d = finrank ℂ (D.goodForms (D.spaceW j))`. -/
 private lemma heightLe_det_liftCompression_ratio {θ : PrimePadicIso → D.MFoldTwist}
     (hθ : D.IsRegularFamily θ) {j : D.LiftIndex} {β : ℕ → ℝ} (hβ : D.IsDenominatorBound θ j β)
@@ -788,11 +783,11 @@ private lemma heightLe_det_liftCompression_ratio {θ : PrimePadicIso → D.MFold
     HeightLe (fun ι : PrimePadicIso ↦
         (liftCompression (comparisonOp j) ((θ ι).powTwist j)).det /
           (liftCompression (comparisonOp j) 1).det)
-      (d * (3 * D.archimedeanHeightUnit) + d * (D.r * D.denominatorBudget)) := by
+      (d * (3 * D.frameHeight) + d * (D.r * D.denominatorBudget)) := by
   intro d
   obtain ⟨hβ_sum, hβ_denom⟩ := hβ
   let Δ (ϑ : D.Twist) : ℂ := (liftCompression (comparisonOp j) ϑ).det
-  have h_arch (σ : ℂ ≃+* ℂ) : ‖σ (Δ 1)‖ ≤ exp (d * (3 * D.archimedeanHeightUnit)) :=
+  have h_arch (σ : ℂ ≃+* ℂ) : ‖σ (Δ 1)‖ ≤ exp (d * (3 * D.frameHeight)) :=
     hU.norm_map_det_liftCompression_le σ
   have h_padic (ι : PrimePadicIso) :
       ‖ι.iso (Δ ((θ ι).powTwist j))‖ ≤ exp (d * (D.r * β ι.prime)) :=
@@ -806,7 +801,7 @@ private lemma heightLe_det_liftCompression_ratio {θ : PrimePadicIso → D.MFold
 /-- The per-dimension height contributions from `liftCompression` and `heckeValueProd` add up to at
 most `D.k * (4 * D.denominatorBudget - D.directionAmount)`. -/
 private lemma liftDeterminant_height_budget_le (D : Data P) :
-    3 * D.archimedeanHeightUnit + D.r * D.denominatorBudget +
+    3 * D.frameHeight + D.r * D.denominatorBudget +
       (10 * D.m * D.x₁ + D.k * D.mainPairHeightBound) ≤
         D.k * (4 * D.denominatorBudget - D.directionAmount) := by
   -- Write B for the denominator budget. The compression costs r B at finite places,
@@ -814,10 +809,9 @@ private lemma liftDeterminant_height_budget_le (D : Data P) :
   -- and all lower-order terms into one further k B.
   have hr : (D.r : ℝ) ≤ D.k + D.m := by
     exact_mod_cast (D.r_add_one ▸ Nat.le_succ D.r : D.r ≤ D.k + D.m)
-  have h_extra : 3 * D.archimedeanHeightUnit + D.m * D.denominatorBudget +
+  have h_extra : 3 * D.frameHeight + D.m * D.denominatorBudget +
       (10 * D.m * D.x₁ + D.k * (2 * (D.f * D.m / D.k * D.b + 3 * D.x ^ 34) + 2 * D.x₁)) ≤
         D.k * D.denominatorBudget := by
-    unfold archimedeanHeightUnit
     exact D.le_of_hasLogBound (by scale_split D)
   have h_den : 0 ≤ D.denominatorBudget := (HasLogBound.pos D).le
   unfold mainPairHeightBound
@@ -849,7 +843,7 @@ lemma heightLe_liftDeterminant_ratio {θ : PrimePadicIso → D.MFoldTwist} (hθ 
   have hΔ_ne (ϑ : D.Twist) : Δ ϑ ≠ 0 :=
     right_ne_zero_of_mul ((h_cancel ϑ).trans_ne (mul_ne_zero hC (pow_ne_zero d (h_ratio ϑ))))
   have h_height : HeightLe (fun ι : PrimePadicIso ↦ Δ ((θ ι).powTwist j) / Δ 1)
-      (d * (3 * D.archimedeanHeightUnit) + d * (D.r * D.denominatorBudget)) :=
+      (d * (3 * D.frameHeight) + d * (D.r * D.denominatorBudget)) :=
     heightLe_det_liftCompression_ratio hθ hβ hU (hΔ_ne 1)
   have h_values := heightLe_inv_heckeValueProd_div_of_mainPair hθ j
     (heightLe_inv_ratio_mainPairHeightBound hθ j)
