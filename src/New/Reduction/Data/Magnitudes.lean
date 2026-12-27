@@ -599,6 +599,15 @@ instance hasLogBound_f :
   rw [f, P.numInfPlaces_E]
   exact .of_lower_of_upper (by cases u <;> grind [D.scale_inequalities])
 
+/-- Retain the common factor `f` on the two sides of a size estimate. Including
+zero in the lower exponent also takes care of terms with no such factor when
+`scale_split` discards the local hypotheses. -/
+lemma exact_logBounds_f :
+    D.HasLogUpper D.f (Real.log D.f) ∧ D.HasLogLower D.f (max 0 (Real.log D.f)) := by
+  have hf : (1 : ℝ) ≤ D.f := by exact_mod_cast (NeZero.one_le : 1 ≤ D.f)
+  rw [max_eq_right (Real.log_nonneg hf)]
+  exact ⟨D.hasLogBound_log (zero_lt_one.trans_le hf), D.hasLogBound_log (zero_lt_one.trans_le hf)⟩
+
 /-- An upper exponent of the number `f` of infinite places of `E` is one of `#S` for every set `S`
 of such places. -/
 instance {S : Finset D.Φ} [D.HasLogUpper D.f l] : D.HasLogUpper #S l :=
