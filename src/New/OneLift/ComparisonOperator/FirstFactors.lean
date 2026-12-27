@@ -184,7 +184,33 @@ lemma card_residueRing_untwistedModulus_le :
 /-- A common logarithmic height bound for the first factors and the gluing maps.
 The number of determinants is linear in the number of places. Multiplying by
 the degree per determinant and `log M` costs at most a constant times `m log b`. -/
-abbrev frameHeight (D : Data P) : ℝ := Real.exp 160 * D.f * D.m * D.b * D.logB
+abbrev frameHeight (D : Data P) : ℝ := Real.exp 16 * D.f * D.m * D.b * D.logB
+
+/-- The lower weights fit inside a second copy of the principal weight. -/
+lemma detWeight_le (D : Data P) :
+    D.natB + D.offWeight + D.gap + D.m * D.gap ≤ 2 * D.natB := by
+  have hs : D.offWeight + D.gap + D.m * D.gap ≤ D.natB := D.nat_le_of_hasLogBound
+  omega
+
+/-- Cost of a power of the level in the frame height. -/
+lemma logM_frame_le (D : Data P) : log D.M ≤ 22 * D.logB := by
+  have h := log_le_log (HasLogBound.pos D) D.M_mem_Icc.2
+  rwa [log_pow, show log D.b = D.logB from log_exp _, Nat.cast_ofNat] at h
+
+/-- A fixed reserve after paying for the determinants. -/
+lemma frameHeight_lower (D : Data P) :
+    10000 * (D.f * (D.m : ℝ) * D.b * D.logB) ≤ D.frameHeight := by
+  have hb : 0 < D.b := exp_pos _
+  have hl : 0 < D.logB := HasLogBound.pos D
+  have he : (10000 : ℝ) ≤ Real.exp 16 := by
+    calc
+      _ ≤ (2 : ℝ) ^ 16 := by norm_num
+      _ ≤ Real.exp 1 ^ 16 := pow_le_pow_left₀ (by norm_num)
+        (le_trans (by norm_num) Real.exp_one_gt_d9.le) _
+      _ = Real.exp 16 := by rw [← exp_natCast_mul]; norm_num
+  unfold frameHeight
+  rw [← mul_assoc, ← mul_assoc, ← mul_assoc]
+  gcongr
 
 /-- Let `q ≤ card D.Φ * (D.natB + D.offWeight + D.gap + D.m * D.gap)` bound the number of
 determinants, `n ≤ (10 m + 1) q` be a degree with `n ≤ D.M`
@@ -215,13 +241,31 @@ lemma firstFactorSize_sq_le_exp {q n : ℕ} {H : ℤ}
           (D.x₁ + 2 * (2 * Core.numInfPlaces D.E) * (2 * D.m + D.m) ^ 2 * log D.M +
             (n * 3 * 2 * log D.M / 2 + 9 * ((12 * D.m + 1) * q) * log D.M / 2))))) ≤
       D.frameHeight := by
-    grw [hn, hq]
-    -- The same factor f occurs on both sides. Keep its exact logarithm.
-    have hf : (1 : ℝ) ≤ D.f := by exact_mod_cast (NeZero.one_le : 1 ≤ D.f)
-    have hf₀ := Real.log_nonneg hf
-    have : D.HasLogUpper D.f (Real.log D.f) := D.hasLogBound_log (zero_lt_one.trans_le hf)
-    have : D.HasLogLower D.f (Real.log D.f) := D.hasLogBound_log (zero_lt_one.trans_le hf)
-    exact D.le_of_hasLogBound (by scale_grind D)
+    have h_rest :
+        4 * log D.chosenGroupOrder +
+          2 * (D.x ^ 30 + (D.x ^ 30 + (D.x₁ + D.x₁ +
+            (D.x₁ + 2 * (2 * Core.numInfPlaces D.E) * (2 * D.m + D.m) ^ 2 * log D.M)))) ≤
+          D.f * (D.m : ℝ) * D.b * D.logB := by
+      obtain ⟨hf_upper, hf_lower⟩ := D.exact_logBounds_f
+      exact D.le_of_hasLogBound (by scale_split D)
+    have hq' : (q : ℝ) ≤ D.f * (2 * D.b) := by
+      rw [← D.cast_natB]
+      exact_mod_cast hq.trans (Nat.mul_le_mul_left _ D.detWeight_le)
+    have hm : (1 : ℝ) ≤ D.m := D.le_of_hasLogBound
+    have hn' : (n : ℝ) ≤ 11 * D.m * (D.f * (2 * D.b)) := by
+      apply (show (n : ℝ) ≤ (10 * (D.m : ℝ) + 1) * q by exact_mod_cast hn).trans
+      gcongr
+      linarith
+    have h12 : (12 * (D.m : ℝ) + 1) * q ≤ 13 * D.m * (D.f * (2 * D.b)) := by
+      gcongr
+      linarith
+    have hM : 0 ≤ log D.M := log_nonneg (by exact_mod_cast (NeZero.one_le : 1 ≤ D.M))
+    have hb : 0 < D.b := exp_pos _
+    have hl : 0 < D.logB := HasLogBound.pos D
+    have h₁ := mul_le_mul hn' D.logM_frame_le hM (by positivity)
+    have h₂ := mul_le_mul h12 D.logM_frame_le hM (by positivity)
+    have hu : 0 ≤ D.f * (D.m : ℝ) * D.b * D.logB := by positivity
+    linarith only [h_rest, h₁, h₂, hu, D.frameHeight_lower]
   have h_carrier : card D.CarrierIndex ≤ D.n D.m := by simpa using D.nat_le_of_hasLogBound
   have h_fin : card (Fin D.m) ≤ D.n D.m := by simpa using D.nat_le_of_hasLogBound
   grw [D.card_stdClasses_le_exp principalLevel_le_stdLevel h_carrier,

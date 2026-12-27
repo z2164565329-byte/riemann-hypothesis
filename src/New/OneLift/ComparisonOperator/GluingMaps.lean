@@ -679,6 +679,41 @@ private lemma card_choiceIndex_prod_secondFactorClasses_le :
   -- What is left counts the matrices, the two sets of classes and the selections of rows.
   simp [↓Nat.card_prod, ↓card_eq_nat_card (α := _ × _), Matrix, mul_assoc]
 
+private lemma gluing_low_terms_le :
+    2 * ((card D.CarrierIndex * (card (FirstFactorIndex j) *
+          ((2 * Core.numInfPlaces (P.E D.towerExp) : ℕ) * (2 * log D.M)))) +
+        card D.Φ * (D.halfGap * ((2 * D.m : ℕ) * (card D.FlatIndex : ℝ))) +
+        log D.chosenGroupOrder) ≤ D.b := by
+  simp only [card_firstFactorIndex j, CarrierIndex, FlatIndex, card_sum, Fintype.card_fin]
+  exact D.le_of_hasLogBound (by scale_split D)
+
+variable {j} in
+private lemma gluing_determinant_le (D : Data P) :
+    2 * ((denominatorExponentBound (D := D) : ℝ) * log D.M) + 8 * D.b ≤ D.frameHeight := by
+  have hM : (1 : ℝ) ≤ D.M := mod_cast NeZero.one_le
+  have ht : D.t * (D.t * D.gap) ≤ D.m * D.natB := by
+    rw [D.t_eq_five_mul_r]
+    exact D.nat_le_of_hasLogBound
+  have hd : denominatorExponentBound (D := D) ≤ 7 * D.f * D.m * D.natB := by
+    calc
+      _ ≤ D.f * (3 * D.m * (2 * D.natB)) + D.f * (D.m * D.natB) :=
+        Nat.add_le_add (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ D.detWeight_le))
+          (Nat.mul_le_mul_left _ ht)
+      _ = _ := by ring
+  have hd' : (denominatorExponentBound (D := D) : ℝ) ≤ 7 * D.f * D.m * D.b := by
+    rw [← D.cast_natB]
+    exact_mod_cast hd
+  have hlog := log_nonneg hM
+  have hb : 0 < D.b := exp_pos _
+  have hmain := mul_le_mul hd' D.logM_frame_le hlog (by positivity)
+  have hbig : D.b ≤ D.f * (D.m : ℝ) * D.b * D.logB := by
+    have hf : 1 ≤ (D.f : ℝ) := by exact_mod_cast (NeZero.one_le : 1 ≤ D.f)
+    have hm : 1 ≤ (D.m : ℝ) := D.le_of_hasLogBound
+    have hl : 1 ≤ D.logB := D.le_of_hasLogBound
+    exact (le_mul_of_one_le_left hb.le (one_le_mul_of_one_le_of_one_le hf hm)).trans
+      (le_mul_of_one_le_right (by positivity) hl)
+  linarith only [hmain, hbig, hb, D.frameHeight_lower]
+
 /-- The bound `(M ^ l₁)² · exp b · (n · exp b · G)² ≤ exp D.frameHeight`. Here `M = D.M` is the
 principal level, `l₁ = DividedSplitting.denominatorExponent` the exponent of `M` in the denominator
 for the splitting `V_j = V″ ⊕ V°`, `exp b` bounds the numbers of classes of `U(V_j)` and `U(V″)`,
@@ -700,13 +735,9 @@ lemma M_pow_denominatorExponent_sq_mul_le_exp :
   have h_size : 2 * ((denominatorExponentBound (D := D) : ℝ) * log D.M) + (D.b + 2 * (a + (D.b +
       card D.Φ * (D.halfGap * ((2 * D.m : ℕ) * (card D.FlatIndex : ℝ)))) + D.b +
       (D.b + log D.chosenGroupOrder))) ≤ D.frameHeight := by
-    -- The same factor f occurs on both sides. Keep its exact logarithm.
-    have hf : (1 : ℝ) ≤ D.f := by exact_mod_cast (NeZero.one_le : 1 ≤ D.f)
-    have hf₀ := Real.log_nonneg hf
-    have : D.HasLogUpper D.f (Real.log D.f) := D.hasLogBound_log (zero_lt_one.trans_le hf)
-    have : D.HasLogLower D.f (Real.log D.f) := D.hasLogBound_log (zero_lt_one.trans_le hf)
-    simpa [ha, denominatorExponentBound, D.t_eq_five_mul_r, card_firstFactorIndex j, add_assoc]
-      using D.le_of_hasLogBound (by scale_grind D)
+    have hsmall := gluing_low_terms_le j
+    rw [ha]
+    linarith only [hsmall, gluing_determinant_le D]
   grw [denominatorExponent_splittingV_one_le, card_choiceIndex_prod_secondFactorClasses_le,
     card_residueRing_untwistedModulus_le]
   refine le_exp_of_log_le ?_
