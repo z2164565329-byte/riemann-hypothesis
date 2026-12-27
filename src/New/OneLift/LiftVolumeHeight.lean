@@ -812,8 +812,38 @@ private lemma liftDeterminant_height_budget_le (D : Data P) :
   have h_extra : 3 * D.frameHeight + D.m * D.denominatorBudget +
       (10 * D.m * D.x₁ + D.k * (2 * (D.f * D.m / D.k * D.b + 3 * D.x ^ 34) + 2 * D.x₁)) ≤
         D.k * D.denominatorBudget := by
-    obtain ⟨hf_upper, hf_lower⟩ := D.exact_logBounds_f
-    exact D.le_of_hasLogBound (by scale_split D)
+    have hrest : D.m * D.denominatorBudget +
+        (10 * D.m * D.x₁ + D.k * (2 * (D.f * D.m / D.k * D.b + 3 * D.x ^ 34) + 2 * D.x₁)) ≤
+          D.k * D.denominatorBudget / 2 := by
+      obtain ⟨hf_upper, hf_lower⟩ := D.exact_logBounds_f
+      exact D.le_of_hasLogBound (by scale_split D)
+    have hframe : 3 * D.frameHeight ≤ D.k * D.denominatorBudget / 2 := by
+      have hm : (D.m : ℝ) ^ 2 ≤ 4 * D.x := by
+        calc
+          _ ≤ (2 * exp (D.logX / 2)) ^ 2 := pow_le_pow_left₀ (Nat.cast_nonneg _) D.m_mem.2 _
+          _ = 4 * D.x := by
+            rw [mul_pow, sq (exp _), ← exp_add, add_halves]
+            norm_num
+      have he : 24 * exp 16 ≤ exp 20 := by
+        have h : (24 : ℝ) ≤ exp 4 := by
+          calc
+            _ ≤ (2.5 : ℝ) ^ 4 := by norm_num
+            _ ≤ exp 1 ^ 4 := pow_le_pow_left₀ (by norm_num)
+              (le_trans (by norm_num) exp_one_gt_d9.le) _
+            _ = exp 4 := by rw [← exp_natCast_mul]; norm_num
+        grw [h, ← exp_add]
+        norm_num
+      have hx : 0 < D.x := HasLogBound.pos D
+      have hb : 0 < D.b := HasLogBound.pos D
+      have hL : 0 < D.logB := HasLogBound.pos D
+      have hm₀ : 0 < (D.m : ℝ) := HasLogBound.pos D
+      have hk : 0 < (D.k : ℝ) := HasLogBound.pos D
+      rw [Data.denominatorBudget, Data.errorUnit, D.cast_a]
+      unfold frameHeight
+      field_simp
+      grw [hm, ← he]
+      exact le_of_eq (by ring)
+    linarith only [hframe, hrest]
   have h_den : 0 ≤ D.denominatorBudget := (HasLogBound.pos D).le
   unfold mainPairHeightBound
   linarith only [h_extra, mul_le_mul_of_nonneg_right hr h_den]
