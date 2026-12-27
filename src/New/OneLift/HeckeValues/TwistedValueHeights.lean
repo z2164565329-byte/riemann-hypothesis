@@ -48,7 +48,7 @@ Notions from other files:
 The data `D` over the parameters `P` supply the CM field `D.E`, with `f` infinite places and
 `D.towerExp` its index in the tower over `K = ℚ(i√d)`, the natural numbers `m`, `k`, `r`, `t`, `M`
 and `a`, and the reals `b`, `x`, `x₁` of the bounds. Here `M ^ f` is the norm of the product of the
-chosen places, `x` the length of the prime sum, `denominatorBudget = exp(256) f a log b / (m k)` and
+chosen places, `x` the length of the prime sum, `denominatorBudget = exp(20) f a log b / (m k)` and
 `directionAmount` the sum over the infinite places `σ` of `jetSize (κ σ) - primeSum (κ σ) σ`, where
 `κ = D.weight`, `jetSize` is the size of a derivative and `primeSum` measures its guaranteed
 divisibility.
