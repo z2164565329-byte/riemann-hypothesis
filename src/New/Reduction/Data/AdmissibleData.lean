@@ -271,8 +271,8 @@ def liftWeight (j : ℕ) (σ : D.Φ) : ℕ := D.shiftedWeight (2 * j) σ
 def primeSum (y : ℝ) (σ : D.Φ) : ℝ :=
   ∑ ν ∈ Finset.Icc 1 D.a, lambdaKResidueClass P.d 1 ν * (y / ν - D.weight (D.placeOfInt (-ν) * σ))⁺
 
-/-- The unit of loss `f a log³ b`, with `f` the number of infinite places and `a = x b`. -/
-abbrev errorUnit : ℝ := D.f * D.a * D.logB ^ 3
+/-- The unit of loss `f a log² b`, with `f` the number of infinite places and `a = x b`. -/
+abbrev errorUnit : ℝ := D.f * D.a * D.logB ^ 2
 
 /-- The size `s_∞(j) = log j! + j log (M / Ω)` of a derivative of order `j`. Here `M = D.M` and
 `Ω = P.bigOmega D.towerExp = exp (γ - Re L'/L(1, χ_K)) 2π / rd_E`. -/
