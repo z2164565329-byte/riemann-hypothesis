@@ -79,10 +79,10 @@ theorem primeRemainder_le_of_two_cutoff_budget {𝕜 : Type*}
 `R_q(y) = primeRemainder d q y = ∑_{n ≤ y} λ(n) (1/n - 1/y) - log y / φ(q) - c_q`. Admissible data
 `D` for `P` include scales `x = D.x`, `x₁ = D.x₁` and `b` (`D.logB = log b`) with
 `(log b) ^ 100 ≤ x`, `x ^ 1000 ≤ x₁`, `x₁ ^ 100 ≤ b` and `log log b ≥ 100 P.constantBound`, and an
-integer `m = D.m` in `[√x, 2 √x]`. Then `R_{q₀}(x) ≤ 9 exp(256) φ(q₀) log² b / m + |R_{q₀}(x₁)| + log
+integer `m = D.m` in `[√x, 2 √x]`. Then `R_{q₀}(x) ≤ 9 exp(20) φ(q₀) log² b / m + |R_{q₀}(x₁)| + log
 b · |R₁(x₁)|`. -/
 lemma Data.primeRemainder_le_log_square {P : Parameters} (D : Data P) :
-    primeRemainder P.d P.q₀ D.x ≤ 9 * exp 256 * P.q₀.totient * D.logB ^ 2 / D.m +
+    primeRemainder P.d P.q₀ D.x ≤ 9 * exp 20 * P.q₀.totient * D.logB ^ 2 / D.m +
       |primeRemainder P.d P.q₀ D.x₁| + D.logB * |primeRemainder P.d 1 D.x₁| := by
   -- Write `R_{q₀}(x)` through the total remainder, divide the main inequality by `m a #Φ_b`, and
   -- use `f = φ(q₀) #Φ_a` and `#Φ_a ≤ #Φ_b log b`, where `Φ_a = D.aPlaces` and `Φ_b = D.bPlaces`.
@@ -94,7 +94,7 @@ lemma Data.primeRemainder_le_log_square {P : Parameters} (D : Data P) :
   have hb_pos : (0 : ℝ) < #D.bPlaces :=
     (mul_pos_iff_of_pos_right h_log).1 (ha_pos.trans_le h_share)
   have h_main : D.m * D.totalRemainder ≤
-      (#D.aPlaces : ℝ) * D.a * (9 * exp 256 * P.q₀.totient * D.logB) := by
+      (#D.aPlaces : ℝ) * D.a * (9 * exp 20 * P.q₀.totient * D.logB) := by
     refine (star_inequality_linear D).trans_eq ?_
     unfold Data.errorUnit
     rw [D.f_eq_card_aPlaces_mul, Nat.cast_mul]
@@ -109,8 +109,8 @@ lemma Data.primeRemainder_le {P : Parameters} (D : Data P) :
     primeRemainder P.d P.q₀ D.x ≤ P.q₀.totient * D.logB ^ 6 / D.m +
       |primeRemainder P.d P.q₀ D.x₁| + D.logB * |primeRemainder P.d 1 D.x₁| := by
   refine D.primeRemainder_le_log_square.trans ?_
-  have h : 9 * exp 256 * D.logB ^ 2 ≤ D.logB ^ 6 := D.le_of_hasLogBound
-  rw [mul_right_comm (9 * exp 256), mul_comm _ (P.q₀.totient : ℝ)]
+  have h : 9 * exp 20 * D.logB ^ 2 ≤ D.logB ^ 6 := D.le_of_hasLogBound
+  rw [mul_right_comm (9 * exp 20), mul_comm _ (P.q₀.totient : ℝ)]
   gcongr
 
 /-- The one-sided bound at integers. Let `q₀ = P.q₀` and `d = P.d` be the modulus and the prime of

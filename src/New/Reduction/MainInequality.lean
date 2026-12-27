@@ -29,7 +29,7 @@ Notions from other files:
 * `D.normalizedPoincare g`: the translate `g 𝔭` by `g : D.chosenGL` of a fixed linear map `𝔭` from
   the source `D.ramifiedSourceForms` to the target `D.targetForms`.
 * `D.integralRamified`: the source forms that are integral at every `ι : PrimePadicIso`.
-* `D.errorUnit`: the unit of loss `exp(256) f a log b`.
+* `D.errorUnit`: the unit of loss `exp(20) f a log b`.
 
 ## The inputs
 
@@ -61,15 +61,16 @@ Notions from other files:
 
 ## The errors per dimension
 
-Put `u = exp(256) f a log b`. The first selection uses at most `15 log x` source
-dimensions per target dimension. For these vectors the index cost is at most
-`510 f a log x log x₁`. The second selection costs at most `30 f a log b` at the
-level prime. Away from the level only its added vectors count. Their number is
-at most `4 / x²` times the target dimension, so their total contribution per target
-dimension is at most `68 f a log b`.
+Put `u = exp(20) f a log b`. The first selection costs at most `6 log x` source
+dimensions per target dimension. Its index contribution is at most
+`204 f a log x log x₁`, less than a quarter unit of `f a log b`.
+For the second selection the level costs at most `(33/4) f a log b`.
+Only the extra vectors count away from the level. Their fraction is at most
+`1 / x²`, so their contribution is at most `(1/2) f a log b`.
 
-Thus the index costs at most `608 f a log b` per target dimension. Theorem A (a)
-costs `3 u` and Theorem C costs `5 u`. The final inequality is `m rem ≤ 9 u`.
+The index therefore costs at most `9 f a log b` per target dimension.
+Theorem A (a) costs `3 u` and Theorem C costs `5 u`. The final inequality is
+`m rem ≤ 9 u`.
 
 ## Relation to the literature
 
@@ -116,16 +117,16 @@ variable {P : Parameters} (D : Data P)
 the final rank, but only the remaining codimension can contribute new vectors. -/
 private lemma exists_two_families (S : Set D.ramifiedSourceForms) (hS : span ℂ S = ⊤)
     (t v : Finset D.chosenGL)
-    (ht : (1 - 4 / D.x ^ 2) * D.targetDim ≤
+    (ht : (1 - 1 / D.x ^ 2) * D.targetDim ≤
       finrank ℂ ↥(⨆ g ∈ t, (D.normalizedPoincare g).range))
-    (hv : (1 - 4 / D.b ^ 2) * D.targetDim ≤
+    (hv : (1 - 1 / D.b ^ 2) * D.targetDim ≤
       finrank ℂ ↥(⨆ g ∈ v, (D.normalizedPoincare g).range)) :
     ∃ (n k : ℕ) (y : Fin n → D.targetForms) (z : Fin k → D.targetForms),
       (∀ i, ∃ g ∈ t, y i ∈ D.normalizedPoincare g '' S) ∧
       (∀ i, ∃ g ∈ v, z i ∈ D.normalizedPoincare g '' S) ∧
       LinearIndependent ℂ (Sum.elim y z) ∧
-      (1 - 4 / D.b ^ 2) * D.targetDim ≤ ((n + k : ℕ) : ℝ) ∧
-      (k : ℝ) ≤ 4 / D.x ^ 2 * D.targetDim := by
+      (1 - 1 / D.b ^ 2) * D.targetDim ≤ ((n + k : ℕ) : ℝ) ∧
+      (k : ℝ) ≤ 1 / D.x ^ 2 * D.targetDim := by
   let images (u : Finset D.chosenGL) : Set D.targetForms := ⋃ g ∈ u, D.normalizedPoincare g '' S
   have hspan (u : Finset D.chosenGL) :
       span ℂ (images u) = ⨆ g ∈ u, (D.normalizedPoincare g).range := by
@@ -148,27 +149,29 @@ private lemma two_families_index {t v : Finset D.chosenGL} {n k : ℕ}
     {y : Fin n → D.targetForms} {z : Fin k → D.targetForms}
     (hy : ∀ i, ∃ g ∈ t, y i ∈ D.normalizedPoincare g '' D.integralRamified)
     (hz : ∀ i, ∃ g ∈ v, z i ∈ D.normalizedPoincare g '' D.integralRamified)
-    (ht : #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.x ^ 2))
-    (hv : #v * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2))
-    (hk : (k : ℝ) ≤ 4 / D.x ^ 2 * D.targetDim) :
+    (ht : #t * finrank ℂ D.ramifiedSourceForms ≤ 2 * D.targetDim * log (2 * D.x ^ 2))
+    (hv : #v * finrank ℂ D.ramifiedSourceForms ≤ 2 * D.targetDim * log (2 * D.b ^ 2))
+    (hk : (k : ℝ) ≤ 1 / D.x ^ 2 * D.targetDim) :
     D.targetLattice.IndexLe (Sum.elim y z) (D.targetDim * (D.errorUnit / 4)) := by
   refine ((D.indexLe_normalizedPoincare t hy).sumElim (D.indexLe_tail v hz)).mono ?_
   have hX : 0 < D.logX₁ := HasLogBound.pos D
   have hL : 0 < D.logB := HasLogBound.pos D
-  have h₁ : D.logX * D.logX₁ ≤ D.logB := by
+  have h₁ : 1000 * (D.logX * D.logX₁) ≤ D.logB := by
     calc
-      _ ≤ D.logX₁ ^ 2 := by rw [sq]; gcongr; scale_arith D
+      _ = (1000 * D.logX) * D.logX₁ := by ring
+      _ ≤ D.logX₁ ^ 2 := by rw [sq]; exact mul_le_mul_of_nonneg_right D.logX_le_logX₁ hX.le
       _ ≤ _ := D.le_of_hasLogBound
-  have h₂ : D.m * D.logX₁ ≤ D.x ^ 2 * D.logB := D.le_of_hasLogBound
+  have h₂ : 34 * D.m * D.logX₁ ≤ D.x ^ 2 * D.logB := D.le_of_hasLogBound
   have h := CovolumeComparison.index_le_of_two_selections (A := D.f * (D.a : ℝ))
-    (by exact D.le_of_hasLogBound) (by exact D.le_of_hasLogBound) (Nat.cast_nonneg _)
-    (by positivity) hX.le (Nat.cast_nonneg _) ht hv hk
+    (by exact D.le_of_hasLogBound) (HasLogBound.pos D : 0 < D.b)
+    (by rw [show log D.b = D.logB from log_exp _]; exact D.le_of_hasLogBound)
+    (Nat.cast_nonneg _) (by positivity) hX.le (Nat.cast_nonneg _) ht hv hk
     (by rwa [show log D.x = D.logX from log_exp _, show log D.b = D.logB from log_exp _])
     (by rwa [show log D.b = D.logB from log_exp _])
   rw [show log D.b = D.logB from log_exp _] at h
-  have he : (2432 : ℝ) ≤ exp 256 := by
-    rw [show (256 : ℝ) = 128 + 128 by norm_num, exp_add]
-    nlinarith [add_one_le_exp 128]
+  have he : (36 : ℝ) ≤ exp 20 := by
+    rw [show (20 : ℝ) = 10 + 10 by norm_num, exp_add]
+    nlinarith [add_one_le_exp 10]
   unfold Data.errorUnit
   linarith only [h, mul_le_mul_of_nonneg_right he
     (by positivity : (0 : ℝ) ≤ D.targetDim * (D.f : ℝ) * D.a * D.logB)]
@@ -179,8 +182,8 @@ end Selection
 cost on most of the target, and the second ensures a near-full-rank family. -/
 theorem star_inequality_linear {P : Parameters} (D : Data P) :
     D.m * D.totalRemainder ≤ 9 * D.errorUnit := by
-  obtain ⟨t, ht, hdim⟩ := D.exists_le_finrank_at_scale
-    (HasLogBound.pos D : 0 < D.x) D.le_of_hasLogBound
+  obtain ⟨t, ht, hdim⟩ := D.exists_le_finrank_at_scale (c := D.x)
+    D.le_of_hasLogBound D.le_of_hasLogBound
   obtain ⟨hd, v, hv, hdim'⟩ := D.enough_forms
   let B := D.mainAmount - D.m * D.totalRemainder + 3 * D.errorUnit
   let S : Set D.ramifiedSourceForms :=
@@ -211,8 +214,19 @@ theorem star_inequality_linear {P : Parameters} (D : Data P) :
   have hidx : D.targetLattice.IndexLe u (D.targetDim * (D.errorUnit / 4)) := by
     refine .of_comp_equiv e ?_
     rw [show u ∘ e = Sum.elim y z by ext i; simp [u]]
-    exact two_families_index D (fun i ↦ hint (hy i)) (fun i ↦ hint (hz i)) ht hv hk
-  have hlow := integral_forms_long hu hr hidx hc
+    refine two_families_index D (fun i ↦ hint (hy i)) (fun i ↦ hint (hz i)) ?_ ?_ hk
+    · refine le_trans ?_ ht
+      gcongr
+      exact D.ramifiedSourceForms.finrank_le
+    · refine le_trans ?_ hv
+      gcongr
+      exact D.ramifiedSourceForms.finrank_le
+  -- The determinant estimate accepts four times the rank loss of our second selection.
+  have hr' : (1 - 4 / D.b ^ 2) * D.targetDim ≤ ((n + k : ℕ) : ℝ) := by
+    refine le_trans ?_ hr
+    gcongr
+    norm_num
+  have hlow := integral_forms_long hu hr' hidx hc
   have hn : n + k ≤ D.targetDim := by simpa using hu.fintype_card_le_finrank
   have he : 0 ≤ D.errorUnit := (HasLogBound.pos D).le
   exact CovolumeComparison.weightedRemainder_le_nine_mul
@@ -233,14 +247,14 @@ theorem star_linear_bound_comparison {P : Parameters} (D : Data P) :
       _ = ((10 : ℝ) ^ 2) ^ 5000 := by rw [← pow_mul]
       _ ≤ exp 5 ^ 5000 := pow_le_pow_left₀ (by norm_num) h₂ _
       _ = exp 25000 := by rw [← exp_natCast_mul]; norm_num
-  have hl : exp 25000 * (9 * exp 256 * D.logB) < D.logB ^ 5 := D.lt_of_hasLogBound
+  have hl : exp 25000 * (9 * exp 20 * D.logB) < D.logB ^ 5 := D.lt_of_hasLogBound
   have hf : (0 : ℝ) < D.f := HasLogBound.pos D
   have ha : (0 : ℝ) < D.a := HasLogBound.pos D
   refine lt_of_le_of_lt (mul_le_mul_of_nonneg_right h
     (mul_nonneg (by norm_num) (HasLogBound.pos D).le)) ?_
   unfold Data.errorUnit
   calc
-    _ = D.f * D.a * (exp 25000 * (9 * exp 256 * D.logB)) := by ring
+    _ = D.f * D.a * (exp 25000 * (9 * exp 20 * D.logB)) := by ring
     _ < _ := mul_lt_mul_of_pos_left hl (mul_pos hf ha)
 
 /-- **Main inequality.** For the data `D` we have `m rem ≤ f a log⁵ b`.

@@ -13,7 +13,7 @@ public import New.UpperBound.Size.Estimates
 import New.UpperBound.Divisibility.LocalDivisibility
 public import New.UpperBound.Seesaw.SeesawIdentity -- shake: keep (needed public by an exposed definition)
 import New.UpperBound.Size.ArchimedeanSize
-import TauCeti.NumberTheory.LFunctions.Zeros.OneSidedBound.Spanning.Basic
+import New.Reduction.RestrictedSpanning
 
 /-!
 # Theorem A (short forms) and Theorem B (enough forms)
@@ -40,7 +40,7 @@ Notions from other files:
 * `D.Θ ϑ` is the chain of lifts `Θ_ϑ` of target forms for the twist `ϑ`.
 * `D.targetLattice` records which target forms are integral at each `ι`, and its `IndexLe y δ` says
   that at every `ι ∣ l` the family `y` becomes integral with loss `δ_l`, where `∑ δ_l log l ≤ δ`.
-* `D.gain l` is the divisibility asked of the chain at `l`; `D.errorUnit` is `exp(256) f a log b`.
+* `D.gain l` is the divisibility asked of the chain at `l`; `D.errorUnit` is `exp(20) f a log b`.
   Here `D.logB` stands for `log b`.
 -/
 
@@ -180,7 +180,7 @@ lemma normSqAt_normalizedPoincare (s : D.chosenGL) (φ : D.ramifiedSourceForms) 
 /-! ### Theorem A -/
 
 /-- **Theorem A (a).** The source is spanned by the forms `φ` that are integral at every prime `l`
-and `l`-adic place of `ℂ` and satisfy `‖Θ₁ s 𝔭 φ‖_σ² ≤ exp (main - m rem + 3 exp(256) f a log b)`
+and `l`-adic place of `ℂ` and satisfy `‖Θ₁ s 𝔭 φ‖_σ² ≤ exp (main - m rem + 3 exp(20) f a log b)`
 for all `s` in the finite group `D.chosenGL` and all automorphisms `σ` of `ℂ`. Here
 `s 𝔭 = D.normalizedPoincare s` maps the source to the target, `Θ₁ = D.Θ 1` is the chain of `m = D.m`
 lifts for the trivial twist, and `‖·‖_σ²` is the squared norm of the conjugate form. In the bound:
@@ -223,6 +223,7 @@ theorem span_short_integralRamified_eq_top :
   have h_error_budget : D.x ^ 99 + 512 * D.f * D.a * D.logB + 2 * D.b ≤ D.errorUnit := by
     obtain ⟨hf_upper, hf_lower⟩ := D.exact_logBounds_f
     have hL : 0 < D.logB := HasLogBound.pos D
+    rw [add_right_comm]
     grw [show (512 : ℝ) ≤ 2 ^ 9 by norm_num]
     exact D.le_of_hasLogBound (by scale_split D)
   -- The rational normalization adds `2 log c_B` to the log squared norm, cancelling the
@@ -443,49 +444,54 @@ lemma range_normalizedPoincare (s : D.chosenGL) :
 
 lemma targetDim_pos : 0 < D.targetDim := D.finrank_targetForms_ne_zero.pos
 
-/-- Run the spreading argument at any scale `c` between zero and `b`.
-The same family and the same ramified subspace meet the weaker requirements. -/
-theorem exists_le_finrank_at_scale {c : ℝ} (hc : 0 < c) (hcb : c ≤ D.b) :
+/-- Run the restricted spreading argument at any scale from two to `b`.
+The full source dimension is charged even though we select the ramified images.
+The two applications to `x` and to `b` control the index and rank respectively. -/
+theorem exists_le_finrank_at_scale {c : ℝ} (hc : 2 ≤ c) (hcb : c ≤ D.b) :
     ∃ t : Finset D.chosenGL,
-      #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * c ^ 2) ∧
-      (1 - 4 / c ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ s ∈ t, (D.normalizedPoincare s).range) := by
+      #t * finrank ℂ D.SourceForm ≤ 2 * D.targetDim * log (2 * c ^ 2) ∧
+      (1 - 1 / c ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ s ∈ t, (D.normalizedPoincare s).range) := by
   have : Nontrivial D.SourceForm := D.sourceFormCoords.nontrivial
+  have hc₀ : 0 < c := by linarith
+  have hc₄ : 4 ≤ c ^ 2 := by nlinarith
   have h_spread : TauCeti.IsSpread D.goodPoincare (3 / (16 * D.b ^ 2)) := by
     convert D.isSpread_goodPoincare using 1
     ring
   have h_codim : (finrank ℂ D.SourceForm : ℝ) - finrank ℂ D.ramifiedSourceForms ≤
-      (c ^ 8)⁻¹ * finrank ℂ D.SourceForm := by
+      (16 * c ^ 2)⁻¹ * finrank ℂ D.SourceForm := by
+    have h_pow : 16 * c ^ 2 ≤ D.b ^ 8 := by
+      calc
+        _ ≤ (c ^ 2) ^ 3 * c ^ 2 := by
+          gcongr
+          exact le_trans (by norm_num : (16 : ℝ) ≤ 4 ^ 3) (by gcongr)
+        _ = c ^ 8 := by ring
+        _ ≤ _ := by gcongr
     calc (finrank ℂ D.SourceForm : ℝ) - finrank ℂ D.ramifiedSourceForms
         ≤ D.f / (D.N - 1) * finrank ℂ D.SourceForm := by linarith [D.le_finrank_ramifiedSourceForms]
       _ ≤ (D.b ^ 8)⁻¹ * finrank ℂ D.SourceForm := by grw [D.f_div_N_sub_one_le]
-      _ ≤ (c ^ 8)⁻¹ * finrank ℂ D.SourceForm := by gcongr
+      _ ≤ _ := by gcongr
   have h := h_spread.mono (show 3 / (16 * D.b ^ 2) ≤ 3 / (16 * c ^ 2) by gcongr)
-  obtain ⟨t, h_count, h_dim⟩ := h.exists_card_mul_finrank_le_and_le_finrank_biSup_map
-    hc.ne' finrank_pos D.ramifiedSourceForms h_codim
+  obtain ⟨t, h_count, h_dim⟩ :=
+    h.exists_card_mul_finrank_le_and_le_finrank_biSup_map_of_four_le_sq
+      hc₄ finrank_pos D.ramifiedSourceForms h_codim
   refine ⟨t, by rw [mul_right_comm]; exact h_count, ?_⟩
   rwa [iSup_congr fun s ↦ iSup_congr fun _ ↦ D.range_normalizedPoincare s]
 
-/-- There is a set `t` of elements of the finite group `D.chosenGL = ∏ GL_r(𝔽_w)` (product over the
-chosen places `w` above the two level primes) with `#t · dim src ≤ 5 d_T log (1 + 2 b²)` such that
-the spaces `s 𝔭 src`, `s ∈ t`, span at least `(1 - 4 / b²) d_T` dimensions. Here
-`d_T = D.targetDim` is the dimension of the target, `b = D.b = exp D.logB` is the weight at the
-`b`-places, `src` is the space of ramified source forms and `s 𝔭` is `D.normalizedPoincare s`. -/
+/-- The ramified images leave at most a fraction `1/b²` of the target uncovered. -/
 theorem exists_le_finrank_iSup_range_normalizedPoincare :
     ∃ t : Finset D.chosenGL,
-      #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2) ∧
-      (1 - 4 / D.b ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ s ∈ t, (D.normalizedPoincare s).range) :=
-  D.exists_le_finrank_at_scale (HasLogBound.pos D) le_rfl
+      #t * finrank ℂ D.SourceForm ≤ 2 * D.targetDim * log (2 * D.b ^ 2) ∧
+      (1 - 1 / D.b ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ s ∈ t, (D.normalizedPoincare s).range) :=
+  D.exists_le_finrank_at_scale D.le_of_hasLogBound le_rfl
 
-/-- **Theorem B**, the bound on the dimension spanned by few translates. The target has dimension
-`d_T = D.targetDim ≥ 1`, and there is a set `t` of elements of the finite group `D.chosenGL` with
-`#t · dim src ≤ 5 d_T log (1 + 2 b²)` such that the spaces `s 𝔭 src`, `s ∈ t`, span at least
-`(1 - 4 / b²) d_T` dimensions. Here `b = D.b = exp D.logB` is the weight at the `b`-places, `src`
-is the space of ramified source forms and `s 𝔭` is `D.normalizedPoincare s`. -/
+/-- **Theorem B** with the cost charged at the full source dimension.
+For a positive target of dimension `d`, the selected translates cost at most
+`2 d log (2 b²)`, and their restricted images span at least `(1 - 1/b²) d` dimensions. -/
 theorem enough_forms :
     0 < D.targetDim ∧
     ∃ t : Finset D.chosenGL,
-      #t * finrank ℂ D.ramifiedSourceForms ≤ 5 * D.targetDim * log (1 + 2 * D.b ^ 2) ∧
-      (1 - 4 / D.b ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ s ∈ t, (D.normalizedPoincare s).range) :=
+      #t * finrank ℂ D.SourceForm ≤ 2 * D.targetDim * log (2 * D.b ^ 2) ∧
+      (1 - 1 / D.b ^ 2) * D.targetDim ≤ finrank ℂ ↥(⨆ s ∈ t, (D.normalizedPoincare s).range) :=
   ⟨D.targetDim_pos, D.exists_le_finrank_iSup_range_normalizedPoincare⟩
 
 end New.Data
